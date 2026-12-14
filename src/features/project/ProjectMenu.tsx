@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button, Dropdown, Tag, Tooltip, message, type MenuProps } from 'antd';
+import { useRef, useState } from 'react';
+import { Input, Modal, Button, Dropdown, Tag, Tooltip, message, type MenuProps } from 'antd';
 import { FolderOpenOutlined, SaveOutlined } from '@ant-design/icons';
 import {
   createNewProject,
@@ -10,6 +10,8 @@ import {
   openProject,
   reloadCurrentFromStorage,
 } from '@/platform/storage/autosave';
+import { useProjectStore } from '@/stores/projectStore';
+import { useUiStore } from '@/stores/uiStore';
 import { usePersistenceStore } from '@/stores/persistenceStore';
 
 const STATUS_TEXT: Record<string, { text: string; color?: string }> = {
@@ -29,11 +31,21 @@ export default function ProjectMenu() {
   const [projects, setProjects] = useState<{ id: string; name: string; updatedAt: number }[]>([]);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    void listProjects()
-      .then(setProjects)
-      .catch(() => undefined);
-  }, [status]);
+  const [search, setSearch] = useState('');
+  const [dialog, setDialog] = useState<'open' | 'rename' | null>(null);
+  const [name, setName] = useState('');
+  const project = useProjectStore(state => state.project);
+  const readOnly = useProjectStore(state => state.readOnly);
+  const filtered = projects.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()) ||
+    item.id.includes(search.trim()));
+
+  async function openPicker() {
+    try {
+      setProjects(await listProjects());
+      setSearch('');
+      setDialog('open');
+    } catch (err) { message.error(String(err)); }
+  }
 
   async function handleFile(file: File) {
     try {
@@ -56,22 +68,35 @@ export default function ProjectMenu() {
       },
     },
     {
-      key: 'open',
-      label: '打开项目',
-      children:
-        projects.length === 0
-          ? [{ key: 'none', label: '（暂无本地项目）', disabled: true }]
-          : projects.slice(0, 12).map((project) => ({
-              key: project.id,
-              label: project.name,
-              onClick: () => {
-                void openProject(project.id)
-                  .then(() => message.success(`已打开「${project.name}」`))
-                  .catch((error) =>
-                    message.error(error instanceof Error ? error.message : String(error)),
-                  );
-              },
-            })),
+      key: 'date-template',
+      label: '从晨昏之战模板新建',
+      disabled: status === 'loading' || status === 'conflict',
+      onClick: async () => {
+        try {
+          const template = await import('../../../projects/date_晨昏之战_v6.numlab.json?raw');
+          await importProjectFromText(template.default);
+          useUiStore.getState().setActiveTab("canvas");
+          message.success('已新建晨昏之战模型，展开分组可调整参数');
+        } catch (error) {
+          message.error(error instanceof Error ? error.message : String(error));
+        }
+      },
+    },
+    {
+      key: 'siege',
+      label: '推塔决策 · 参数扫描示例',
+      onClick: async () => {
+        try {
+          const template = await import('../../../projects/siege.numlab.json?raw');
+          await importProjectFromText(template.default);
+          useUiStore.getState().setActiveTab('compare');
+        } catch (err) { message.error(String(err)); }
+      },
+    },
+    { key: 'open', label: '打开项目…', onClick: openPicker },
+    {
+      key: 'rename', label: '重命名当前项目…', disabled: readOnly,
+      onClick: () => { setName(project.name); setDialog('rename'); },
     },
     { type: 'divider' },
     {
@@ -114,6 +139,33 @@ export default function ProjectMenu() {
 
   return (
     <>
+      <Modal open={dialog === 'open'} title="全部本地项目" footer={null} onCancel={() => setDialog(null)}>
+        <Input allowClear placeholder="输入名称或项目编号" value={search} onChange={e => setSearch(e.target.value)} />
+        <div style={{ maxHeight: '56vh', overflow: 'auto', marginTop: 12 }}>
+          {filtered.length === 0 && <p>没有匹配的项目</p>}
+          {filtered.map(item => <Button key={item.id} block type="text"
+            style={{height: 'auto', padding: '8px 4px', justifyContent: 'start', textAlign: 'left'}}
+            onClick={async () => {
+              try { await openProject(item.id); setDialog(null); }
+              catch (err) { message.error(String(err)); }
+            }}>
+            <span style={{overflow: 'hidden', textOverflow: 'ellipsis'}}>
+              {item.id === project.id ? '当前 · ' : ''}{item.name}<br/>
+              <small>{new Date(item.updatedAt).toLocaleString('zh-CN')}　#{item.id.slice(0,8)}</small>
+            </span>
+          </Button>)}
+        </div>
+      </Modal>
+      <Modal open={dialog === 'rename'} title="重命名当前项目" onCancel={() => setDialog(null)}
+        okButtonProps={{disabled: !name.trim() || readOnly}}
+        onOk={() => {
+          if (name.trim() && !readOnly) useProjectStore.getState().runCommand('重命名项目', draft => {
+            draft.name = name.trim(); draft.updatedAt = Date.now();
+          });
+          setDialog(null);
+        }}>
+        <Input maxLength={128} value={name} onChange={e => setName(e.target.value)} />
+      </Modal>
       <Dropdown menu={{ items }} trigger={['click']}>
         <Button size="small" type="text" icon={<FolderOpenOutlined />}>
           项目

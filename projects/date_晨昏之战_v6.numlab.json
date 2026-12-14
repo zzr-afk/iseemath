@@ -1,0 +1,2700 @@
+{
+  "format": "numlab",
+  "schemaVersion": 1,
+  "appVersion": "0.1.0",
+  "exportedAt": 1797230745503,
+  "project": {
+    "schemaVersion": 1,
+    "id": "date_dawn_v6",
+    "name": "晨昏之战 · 单路平衡 v6",
+    "description": "基于 v5 的独立推演，碎空斩按有效防御加 2、最多加 9 计算。修改不会写回 Unity。",
+    "nodes": {
+      "grp_map": {
+        "id": "grp_map",
+        "kind": "group",
+        "name": "塔位与旋转坐标",
+        "label": "塔位与旋转坐标",
+        "parentId": null,
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_高地列": {
+        "id": "var_高地列",
+        "name": "高地列",
+        "label": "高地列",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 0
+        },
+        "unit": "列",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_高地行": {
+        "id": "var_高地行",
+        "name": "高地行",
+        "label": "高地行",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 0
+        },
+        "unit": "行",
+        "precision": 0,
+        "value": 9,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_外塔列": {
+        "id": "var_外塔列",
+        "name": "外塔列",
+        "label": "外塔列",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 0
+        },
+        "unit": "列",
+        "precision": 0,
+        "value": 5,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_外塔行": {
+        "id": "var_外塔行",
+        "name": "外塔行",
+        "label": "外塔行",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 0
+        },
+        "unit": "行",
+        "precision": 0,
+        "value": 9,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_最小塔距": {
+        "id": "var_最小塔距",
+        "name": "最小塔距",
+        "label": "最小塔距",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 0
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_暮影高地列": {
+        "id": "var_暮影高地列",
+        "name": "暮影高地列",
+        "label": "暮影高地列",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 144
+        },
+        "unit": "列",
+        "precision": 0,
+        "formula": "14-高地列",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_暮影高地行": {
+        "id": "var_暮影高地行",
+        "name": "暮影高地行",
+        "label": "暮影高地行",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 144
+        },
+        "unit": "行",
+        "precision": 0,
+        "formula": "13-高地行-高地列+2*floor(高地列/2)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_暮影外塔列": {
+        "id": "var_暮影外塔列",
+        "name": "暮影外塔列",
+        "label": "暮影外塔列",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 144
+        },
+        "unit": "列",
+        "precision": 0,
+        "formula": "14-外塔列",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_暮影外塔行": {
+        "id": "var_暮影外塔行",
+        "name": "暮影外塔行",
+        "label": "暮影外塔行",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": "grp_map",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 144
+        },
+        "unit": "行",
+        "precision": 0,
+        "formula": "13-外塔行-外塔列+2*floor(外塔列/2)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_列差": {
+        "id": "var_列差",
+        "name": "列差",
+        "label": "列差",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 255,
+          "y": 0
+        },
+        "unit": "",
+        "precision": 0,
+        "formula": "外塔列-高地列",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_轴向行差": {
+        "id": "var_轴向行差",
+        "name": "轴向行差",
+        "label": "轴向行差",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 510,
+          "y": 0
+        },
+        "unit": "",
+        "precision": 0,
+        "formula": "外塔行-floor(外塔列/2)-高地行+floor(高地列/2)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_两塔距离": {
+        "id": "var_两塔距离",
+        "name": "两塔距离",
+        "label": "两塔距离",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "奇数列下移半格。只检查距离，仍须在 Unity 验证兵线路径。",
+        "tags": [],
+        "position": {
+          "x": 765,
+          "y": 0
+        },
+        "unit": "格",
+        "precision": 0,
+        "formula": "max(abs(列差),max(abs(轴向行差),abs(列差+轴向行差)))",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_间隔格数": {
+        "id": "var_间隔格数",
+        "name": "间隔格数",
+        "label": "间隔格数",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1020,
+          "y": 0
+        },
+        "unit": "格",
+        "precision": 0,
+        "formula": "max(0,两塔距离-1)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塔距达标": {
+        "id": "var_塔距达标",
+        "name": "塔距达标",
+        "label": "塔距达标",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "1 达标，0 过近",
+        "tags": [],
+        "position": {
+          "x": 1275,
+          "y": 0
+        },
+        "unit": "",
+        "precision": 0,
+        "formula": "if(两塔距离>=最小塔距,1,0)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "grp_ap": {
+        "id": "grp_ap",
+        "kind": "group",
+        "name": "本次行动预算",
+        "label": "本次行动预算",
+        "parentId": null,
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 115
+        },
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_初始行动点": {
+        "id": "var_初始行动点",
+        "name": "初始行动点",
+        "label": "初始行动点",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 288
+        },
+        "unit": "AP",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_普攻费用": {
+        "id": "var_普攻费用",
+        "name": "普攻费用",
+        "label": "普攻费用",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 288
+        },
+        "unit": "AP",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_小技能费用": {
+        "id": "var_小技能费用",
+        "name": "小技能费用",
+        "label": "小技能费用",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 288
+        },
+        "unit": "AP",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_大招费用": {
+        "id": "var_大招费用",
+        "name": "大招费用",
+        "label": "大招费用",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 288
+        },
+        "unit": "AP",
+        "precision": 0,
+        "value": 4,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_当前速度": {
+        "id": "var_当前速度",
+        "name": "当前速度",
+        "label": "当前速度",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 288
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_普攻次数": {
+        "id": "var_普攻次数",
+        "name": "普攻次数",
+        "label": "普攻次数",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 432
+        },
+        "unit": "次",
+        "precision": 0,
+        "value": 1,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_小技能次数": {
+        "id": "var_小技能次数",
+        "name": "小技能次数",
+        "label": "小技能次数",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 432
+        },
+        "unit": "次",
+        "precision": 0,
+        "value": 1,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_大招次数": {
+        "id": "var_大招次数",
+        "name": "大招次数",
+        "label": "大招次数",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_ap",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 432
+        },
+        "unit": "次",
+        "precision": 0,
+        "value": 0,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_技能与普攻开销": {
+        "id": "var_技能与普攻开销",
+        "name": "技能与普攻开销",
+        "label": "技能与普攻开销",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 350,
+          "y": 115
+        },
+        "unit": "AP",
+        "precision": 0,
+        "formula": "普攻费用*普攻次数+小技能费用*小技能次数+大招费用*大招次数",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_剩余行动点": {
+        "id": "var_剩余行动点",
+        "name": "剩余行动点",
+        "label": "剩余行动点",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "负数代表超支。默认普通技能费用，特殊英雄请改费用。",
+        "tags": [],
+        "position": {
+          "x": 690,
+          "y": 115
+        },
+        "unit": "AP",
+        "precision": 0,
+        "formula": "初始行动点-技能与普攻开销",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_还能移动": {
+        "id": "var_还能移动",
+        "name": "还能移动",
+        "label": "还能移动",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "本次尚未移动，速度固定，不含地形与控制。",
+        "tags": [],
+        "position": {
+          "x": 1030,
+          "y": 115
+        },
+        "unit": "格",
+        "precision": 0,
+        "formula": "if(当前速度<=4,floor(max(0,剩余行动点)/3),if(当前速度>=8,min(2,max(0,剩余行动点))+floor(max(0,剩余行动点-2)/2),floor(max(0,剩余行动点)/2)))",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "grp_fire": {
+        "id": "grp_fire",
+        "kind": "group",
+        "name": "凤凰火焰风暴",
+        "label": "凤凰 · 火焰风暴",
+        "parentId": null,
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 345
+        },
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_首段伤害": {
+        "id": "var_首段伤害",
+        "name": "首段伤害",
+        "label": "首段伤害",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_fire",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 576
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 18,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_复燃比例": {
+        "id": "var_复燃比例",
+        "name": "复燃比例",
+        "label": "复燃比例",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_fire",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 576
+        },
+        "unit": "%",
+        "precision": 0,
+        "value": 50,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_留在火区": {
+        "id": "var_留在火区",
+        "name": "留在火区",
+        "label": "留在火区",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_fire",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 576
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 1,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_火区半径": {
+        "id": "var_火区半径",
+        "name": "火区半径",
+        "label": "火区半径",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_fire",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 576
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 1,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风暴耗蓝": {
+        "id": "var_风暴耗蓝",
+        "name": "风暴耗蓝",
+        "label": "风暴耗蓝",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_fire",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 576
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风暴冷却": {
+        "id": "var_风暴冷却",
+        "name": "风暴冷却",
+        "label": "风暴冷却",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_fire",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 720
+        },
+        "unit": "回合",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_满覆盖格数": {
+        "id": "var_满覆盖格数",
+        "name": "满覆盖格数",
+        "label": "满覆盖格数",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "不计边界裁切",
+        "tags": [],
+        "position": {
+          "x": 350,
+          "y": 345
+        },
+        "unit": "格",
+        "precision": 0,
+        "formula": "1+3*火区半径*(火区半径+1)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_下次行动复燃": {
+        "id": "var_下次行动复燃",
+        "name": "下次行动复燃",
+        "label": "下次行动复燃",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "留在火区填 1，离开填 0。",
+        "tags": [],
+        "position": {
+          "x": 690,
+          "y": 345
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "首段伤害*复燃比例/100*留在火区",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_两段原始伤害": {
+        "id": "var_两段原始伤害",
+        "name": "两段原始伤害",
+        "label": "两段原始伤害",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "单目标，未计抗性和护盾",
+        "tags": [],
+        "position": {
+          "x": 1030,
+          "y": 345
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "首段伤害+下次行动复燃",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "grp_siege": {
+        "id": "grp_siege",
+        "kind": "group",
+        "name": "兵线与天火",
+        "label": "兵线与天火",
+        "parentId": null,
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 460
+        },
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_每波兵数": {
+        "id": "var_每波兵数",
+        "name": "每波兵数",
+        "label": "每波兵数",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "每兵一格。出生点被占时跳过该名小兵。",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 720
+        },
+        "unit": "名",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797133701186
+      },
+      "var_单兵生命": {
+        "id": "var_单兵生命",
+        "name": "单兵生命",
+        "label": "单兵生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 720
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 32,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797133701186
+      },
+      "var_单兵攻击": {
+        "id": "var_单兵攻击",
+        "name": "单兵攻击",
+        "label": "单兵攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 720
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 16,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797133701186
+      },
+      "var_小兵移速": {
+        "id": "var_小兵移速",
+        "name": "小兵移速",
+        "label": "小兵移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 720
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塔攻击": {
+        "id": "var_塔攻击",
+        "name": "塔攻击",
+        "label": "塔攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 720
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 8,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_外塔生命": {
+        "id": "var_外塔生命",
+        "name": "外塔生命",
+        "label": "外塔生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 864
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 60,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_高地生命": {
+        "id": "var_高地生命",
+        "name": "高地生命",
+        "label": "高地生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 864
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 90,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_基地生命": {
+        "id": "var_基地生命",
+        "name": "基地生命",
+        "label": "基地生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 864
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 120,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_天火伤害": {
+        "id": "var_天火伤害",
+        "name": "天火伤害",
+        "label": "天火伤害",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 864
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 45,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塔射程": {
+        "id": "var_塔射程",
+        "name": "塔射程",
+        "label": "塔射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_siege",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 864
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_每波总生命": {
+        "id": "var_每波总生命",
+        "name": "每波总生命",
+        "label": "每波总生命",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 350,
+          "y": 460
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "每波兵数*单兵生命",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_击破外塔所需天火": {
+        "id": "var_击破外塔所需天火",
+        "name": "击破外塔所需天火",
+        "label": "击破外塔所需天火",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 690,
+          "y": 460
+        },
+        "unit": "次",
+        "precision": 0,
+        "formula": "ceil(外塔生命/天火伤害)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_纯天火通关次数": {
+        "id": "var_纯天火通关次数",
+        "name": "纯天火通关次数",
+        "label": "纯天火通关次数",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "只计算获胜天火，伤害不跨建筑溢出。",
+        "tags": [],
+        "position": {
+          "x": 1030,
+          "y": 460
+        },
+        "unit": "次",
+        "precision": 0,
+        "formula": "击破外塔所需天火+ceil(高地生命/天火伤害)+ceil(基地生命/天火伤害)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "grp_heroes": {
+        "id": "grp_heroes",
+        "kind": "group",
+        "name": "十名英雄基础属性",
+        "label": "十名英雄基础属性",
+        "parentId": null,
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 230
+        },
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塑星者生命": {
+        "id": "var_塑星者生命",
+        "name": "塑星者生命",
+        "label": "塑星者生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 1008
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 85,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塑星者法力": {
+        "id": "var_塑星者法力",
+        "name": "塑星者法力",
+        "label": "塑星者法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 1008
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 24,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塑星者攻击": {
+        "id": "var_塑星者攻击",
+        "name": "塑星者攻击",
+        "label": "塑星者攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 1008
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 9,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797136366317
+      },
+      "var_塑星者防御": {
+        "id": "var_塑星者防御",
+        "name": "塑星者防御",
+        "label": "塑星者防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 1008
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塑星者移速": {
+        "id": "var_塑星者移速",
+        "name": "塑星者移速",
+        "label": "塑星者移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 1008
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_塑星者射程": {
+        "id": "var_塑星者射程",
+        "name": "塑星者射程",
+        "label": "塑星者射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 1008
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_远光生命": {
+        "id": "var_远光生命",
+        "name": "远光生命",
+        "label": "远光生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 1152
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 80,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_远光法力": {
+        "id": "var_远光法力",
+        "name": "远光法力",
+        "label": "远光法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 1152
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 18,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_远光攻击": {
+        "id": "var_远光攻击",
+        "name": "远光攻击",
+        "label": "远光攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 1152
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 13,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797136366317
+      },
+      "var_远光防御": {
+        "id": "var_远光防御",
+        "name": "远光防御",
+        "label": "远光防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 1152
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_远光移速": {
+        "id": "var_远光移速",
+        "name": "远光移速",
+        "label": "远光移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 1152
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 7,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_远光射程": {
+        "id": "var_远光射程",
+        "name": "远光射程",
+        "label": "远光射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 1152
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_逐日者生命": {
+        "id": "var_逐日者生命",
+        "name": "逐日者生命",
+        "label": "逐日者生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 1296
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 120,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_逐日者法力": {
+        "id": "var_逐日者法力",
+        "name": "逐日者法力",
+        "label": "逐日者法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 1296
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 15,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_逐日者攻击": {
+        "id": "var_逐日者攻击",
+        "name": "逐日者攻击",
+        "label": "逐日者攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 1296
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 15,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_逐日者防御": {
+        "id": "var_逐日者防御",
+        "name": "逐日者防御",
+        "label": "逐日者防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 1296
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 5,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_逐日者移速": {
+        "id": "var_逐日者移速",
+        "name": "逐日者移速",
+        "label": "逐日者移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 1296
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_逐日者射程": {
+        "id": "var_逐日者射程",
+        "name": "逐日者射程",
+        "label": "逐日者射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 1296
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 1,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_凤凰生命": {
+        "id": "var_凤凰生命",
+        "name": "凤凰生命",
+        "label": "凤凰生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 1440
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 80,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_凤凰法力": {
+        "id": "var_凤凰法力",
+        "name": "凤凰法力",
+        "label": "凤凰法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 1440
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 22,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_凤凰攻击": {
+        "id": "var_凤凰攻击",
+        "name": "凤凰攻击",
+        "label": "凤凰攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 1440
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 11,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797136366317
+      },
+      "var_凤凰防御": {
+        "id": "var_凤凰防御",
+        "name": "凤凰防御",
+        "label": "凤凰防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 1440
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_凤凰移速": {
+        "id": "var_凤凰移速",
+        "name": "凤凰移速",
+        "label": "凤凰移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 1440
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_凤凰射程": {
+        "id": "var_凤凰射程",
+        "name": "凤凰射程",
+        "label": "凤凰射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 1440
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风语者生命": {
+        "id": "var_风语者生命",
+        "name": "风语者生命",
+        "label": "风语者生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 1584
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 95,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风语者法力": {
+        "id": "var_风语者法力",
+        "name": "风语者法力",
+        "label": "风语者法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 1584
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 22,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风语者攻击": {
+        "id": "var_风语者攻击",
+        "name": "风语者攻击",
+        "label": "风语者攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 1584
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 11,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风语者防御": {
+        "id": "var_风语者防御",
+        "name": "风语者防御",
+        "label": "风语者防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 1584
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风语者移速": {
+        "id": "var_风语者移速",
+        "name": "风语者移速",
+        "label": "风语者移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 1584
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 7,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_风语者射程": {
+        "id": "var_风语者射程",
+        "name": "风语者射程",
+        "label": "风语者射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 1584
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_月之使生命": {
+        "id": "var_月之使生命",
+        "name": "月之使生命",
+        "label": "月之使生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 1728
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 90,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_月之使法力": {
+        "id": "var_月之使法力",
+        "name": "月之使法力",
+        "label": "月之使法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 1728
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 24,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_月之使攻击": {
+        "id": "var_月之使攻击",
+        "name": "月之使攻击",
+        "label": "月之使攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 1728
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 8,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_月之使防御": {
+        "id": "var_月之使防御",
+        "name": "月之使防御",
+        "label": "月之使防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 1728
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 4,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_月之使移速": {
+        "id": "var_月之使移速",
+        "name": "月之使移速",
+        "label": "月之使移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 1728
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_月之使射程": {
+        "id": "var_月之使射程",
+        "name": "月之使射程",
+        "label": "月之使射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 1728
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_迷音生命": {
+        "id": "var_迷音生命",
+        "name": "迷音生命",
+        "label": "迷音生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 1872
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 90,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_迷音法力": {
+        "id": "var_迷音法力",
+        "name": "迷音法力",
+        "label": "迷音法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 1872
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 24,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_迷音攻击": {
+        "id": "var_迷音攻击",
+        "name": "迷音攻击",
+        "label": "迷音攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 1872
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 12,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_迷音防御": {
+        "id": "var_迷音防御",
+        "name": "迷音防御",
+        "label": "迷音防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 1872
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_迷音移速": {
+        "id": "var_迷音移速",
+        "name": "迷音移速",
+        "label": "迷音移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 1872
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_迷音射程": {
+        "id": "var_迷音射程",
+        "name": "迷音射程",
+        "label": "迷音射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 1872
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_寒露生命": {
+        "id": "var_寒露生命",
+        "name": "寒露生命",
+        "label": "寒露生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 2016
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 100,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_寒露法力": {
+        "id": "var_寒露法力",
+        "name": "寒露法力",
+        "label": "寒露法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 2016
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 22,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_寒露攻击": {
+        "id": "var_寒露攻击",
+        "name": "寒露攻击",
+        "label": "寒露攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 2016
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 12,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_寒露防御": {
+        "id": "var_寒露防御",
+        "name": "寒露防御",
+        "label": "寒露防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 2016
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 4,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_寒露移速": {
+        "id": "var_寒露移速",
+        "name": "寒露移速",
+        "label": "寒露移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 2016
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 6,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_寒露射程": {
+        "id": "var_寒露射程",
+        "name": "寒露射程",
+        "label": "寒露射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 2016
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_午夜精灵生命": {
+        "id": "var_午夜精灵生命",
+        "name": "午夜精灵生命",
+        "label": "午夜精灵生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 2160
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 90,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_午夜精灵法力": {
+        "id": "var_午夜精灵法力",
+        "name": "午夜精灵法力",
+        "label": "午夜精灵法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 2160
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 20,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_午夜精灵攻击": {
+        "id": "var_午夜精灵攻击",
+        "name": "午夜精灵攻击",
+        "label": "午夜精灵攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 2160
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 12,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797136366317
+      },
+      "var_午夜精灵防御": {
+        "id": "var_午夜精灵防御",
+        "name": "午夜精灵防御",
+        "label": "午夜精灵防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 2160
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_午夜精灵移速": {
+        "id": "var_午夜精灵移速",
+        "name": "午夜精灵移速",
+        "label": "午夜精灵移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 2160
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 7,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_午夜精灵射程": {
+        "id": "var_午夜精灵射程",
+        "name": "午夜精灵射程",
+        "label": "午夜精灵射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 2160
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_深渊使者生命": {
+        "id": "var_深渊使者生命",
+        "name": "深渊使者生命",
+        "label": "深渊使者生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 2304
+        },
+        "unit": "HP",
+        "precision": 0,
+        "value": 90,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_深渊使者法力": {
+        "id": "var_深渊使者法力",
+        "name": "深渊使者法力",
+        "label": "深渊使者法力",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 2304
+        },
+        "unit": "MP",
+        "precision": 0,
+        "value": 20,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_深渊使者攻击": {
+        "id": "var_深渊使者攻击",
+        "name": "深渊使者攻击",
+        "label": "深渊使者攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 2304
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 15,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_深渊使者防御": {
+        "id": "var_深渊使者防御",
+        "name": "深渊使者防御",
+        "label": "深渊使者防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 2304
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_深渊使者移速": {
+        "id": "var_深渊使者移速",
+        "name": "深渊使者移速",
+        "label": "深渊使者移速",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 2304
+        },
+        "unit": "",
+        "precision": 0,
+        "value": 7,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_深渊使者射程": {
+        "id": "var_深渊使者射程",
+        "name": "深渊使者射程",
+        "label": "深渊使者射程",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_heroes",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 3120,
+          "y": 2304
+        },
+        "unit": "格",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_凤凰普攻原伤": {
+        "id": "var_凤凰普攻原伤",
+        "name": "凤凰普攻原伤",
+        "label": "凤凰普攻原伤",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "只普攻，标准费用，未计被动、目标防御或特殊技能。",
+        "tags": [],
+        "position": {
+          "x": 350,
+          "y": 230
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "凤凰攻击*floor(初始行动点/普攻费用)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_逐日者普攻原伤": {
+        "id": "var_逐日者普攻原伤",
+        "name": "逐日者普攻原伤",
+        "label": "逐日者普攻原伤",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "只普攻，标准费用，未计被动、目标防御或特殊技能。",
+        "tags": [],
+        "position": {
+          "x": 690,
+          "y": 230
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "逐日者攻击*floor(初始行动点/普攻费用)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_深渊使者普攻原伤": {
+        "id": "var_深渊使者普攻原伤",
+        "name": "深渊使者普攻原伤",
+        "label": "深渊使者普攻原伤",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "只普攻，标准费用，未计被动、目标防御或特殊技能。",
+        "tags": [],
+        "position": {
+          "x": 1030,
+          "y": 230
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "深渊使者攻击*floor(初始行动点/普攻费用)",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "grp_skills": {
+        "id": "grp_skills",
+        "kind": "group",
+        "name": "技能与返场",
+        "label": "技能与返场",
+        "parentId": null,
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 575
+        },
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_剑气费用": {
+        "id": "var_剑气费用",
+        "name": "剑气费用",
+        "label": "剑气费用",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 2500
+        },
+        "unit": "AP",
+        "precision": 0,
+        "value": 0,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_碎空斩费用": {
+        "id": "var_碎空斩费用",
+        "name": "碎空斩费用",
+        "label": "碎空斩费用",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 2500
+        },
+        "unit": "AP",
+        "precision": 0,
+        "value": 2,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_星辉基础": {
+        "id": "var_星辉基础",
+        "name": "星辉基础",
+        "label": "星辉基础",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 2500
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 18,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_每星加成": {
+        "id": "var_每星加成",
+        "name": "每星加成",
+        "label": "每星加成",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2600,
+          "y": 2500
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 8,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_积星数": {
+        "id": "var_积星数",
+        "name": "积星数",
+        "label": "积星数",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2860,
+          "y": 2500
+        },
+        "unit": "颗",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_改写攻击加成": {
+        "id": "var_改写攻击加成",
+        "name": "改写攻击加成",
+        "label": "改写攻击加成",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 2644
+        },
+        "unit": "点",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_阵亡回合": {
+        "id": "var_阵亡回合",
+        "name": "阵亡回合",
+        "label": "阵亡回合",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2080,
+          "y": 2644
+        },
+        "unit": "回合",
+        "precision": 0,
+        "value": 3,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_等待回合": {
+        "id": "var_等待回合",
+        "name": "等待回合",
+        "label": "等待回合",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": "grp_skills",
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 2340,
+          "y": 2644
+        },
+        "unit": "回合",
+        "precision": 0,
+        "value": 4,
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_剑气碎空斩原伤": {
+        "id": "var_剑气碎空斩原伤",
+        "name": "剑气碎空斩原伤",
+        "label": "剑气碎空斩原伤",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "原地施放双技能后连续普攻。转攻值为有效防御加 2，最多 9。未计目标减伤及其他增益。",
+        "tags": [],
+        "position": {
+          "x": 350,
+          "y": 575
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "max(0,floor((初始行动点-剑气费用-碎空斩费用)/普攻费用))*(逐日者攻击+min(9,逐日者防御+2))",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797230745503
+      },
+      "var_星辉治疗": {
+        "id": "var_星辉治疗",
+        "name": "星辉治疗",
+        "label": "星辉治疗",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "未按缺失生命封顶。",
+        "tags": [],
+        "position": {
+          "x": 672,
+          "y": 575
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "星辉基础+每星加成*min(3,max(0,积星数))",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_改写后单次普攻": {
+        "id": "var_改写后单次普攻",
+        "name": "改写后单次普攻",
+        "label": "改写后单次普攻",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "改写施加给逐日者，未使用碎空斩。",
+        "tags": [],
+        "position": {
+          "x": 994,
+          "y": 575
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "逐日者攻击+改写攻击加成",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_复活回合": {
+        "id": "var_复活回合",
+        "name": "复活回合",
+        "label": "复活回合",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": "grp_skills",
+        "description": "死亡回合为第零回合。",
+        "tags": [],
+        "position": {
+          "x": 1820,
+          "y": 2790
+        },
+        "unit": "回合",
+        "precision": 0,
+        "formula": "阵亡回合+等待回合",
+        "createdAt": 1797099076310,
+        "updatedAt": 1797100680772
+      },
+      "var_每波总攻击": {
+        "id": "var_每波总攻击",
+        "name": "每波总攻击",
+        "label": "每波总攻击",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 90,
+          "y": 735
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "每波兵数*单兵攻击",
+        "createdAt": 1797133701186,
+        "updatedAt": 1797133701186
+      },
+      "var_单兵阵亡所需塔击": {
+        "id": "var_单兵阵亡所需塔击",
+        "name": "单兵阵亡所需塔击",
+        "label": "单兵阵亡所需塔击",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 350,
+          "y": 735
+        },
+        "unit": "次",
+        "precision": 0,
+        "formula": "ceil(单兵生命/塔攻击)",
+        "createdAt": 1797133701186,
+        "updatedAt": 1797133701186
+      },
+      "var_同类击杀所需攻击": {
+        "id": "var_同类击杀所需攻击",
+        "name": "同类击杀所需攻击",
+        "label": "同类击杀所需攻击",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "",
+        "tags": [],
+        "position": {
+          "x": 610,
+          "y": 735
+        },
+        "unit": "次",
+        "precision": 0,
+        "formula": "ceil(单兵生命/单兵攻击)",
+        "createdAt": 1797133701186,
+        "updatedAt": 1797133701186
+      },
+      "var_回城恢复百分比": {
+        "id": "var_回城恢复百分比",
+        "name": "回城恢复百分比",
+        "label": "回城恢复百分比",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": null,
+        "description": "引导至下一次自身行动开始。恢复各自向下取整，受实际缺口和禁疗限制，不消耗新回合 AP。",
+        "tags": [],
+        "position": {
+          "x": 90,
+          "y": 895
+        },
+        "unit": "%",
+        "precision": 0,
+        "createdAt": 1797134825521,
+        "updatedAt": 1797134825521,
+        "value": 60
+      },
+      "var_回城消耗": {
+        "id": "var_回城消耗",
+        "name": "回城消耗",
+        "label": "回城消耗",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "引导至下一次自身行动开始。恢复各自向下取整，受实际缺口和禁疗限制，不消耗新回合 AP。",
+        "tags": [],
+        "position": {
+          "x": 350,
+          "y": 895
+        },
+        "unit": "AP",
+        "precision": 0,
+        "formula": "初始行动点",
+        "createdAt": 1797134825521,
+        "updatedAt": 1797134825521
+      },
+      "var_远光回城回血上限": {
+        "id": "var_远光回城回血上限",
+        "name": "远光回城回血上限",
+        "label": "远光回城回血上限",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "引导至下一次自身行动开始。恢复各自向下取整，受实际缺口和禁疗限制，不消耗新回合 AP。",
+        "tags": [],
+        "position": {
+          "x": 610,
+          "y": 895
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "floor(远光生命*回城恢复百分比/100)",
+        "createdAt": 1797134825521,
+        "updatedAt": 1797134825521
+      },
+      "var_远光回城回蓝上限": {
+        "id": "var_远光回城回蓝上限",
+        "name": "远光回城回蓝上限",
+        "label": "远光回城回蓝上限",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "引导至下一次自身行动开始。恢复各自向下取整，受实际缺口和禁疗限制，不消耗新回合 AP。",
+        "tags": [],
+        "position": {
+          "x": 870,
+          "y": 895
+        },
+        "unit": "点",
+        "precision": 0,
+        "formula": "floor(远光法力*回城恢复百分比/100)",
+        "createdAt": 1797134825521,
+        "updatedAt": 1797134825521
+      }
+    },
+    "datasets": [],
+    "views": [],
+    "comparisons": [],
+    "tombstones": [],
+    "relations": [],
+    "bundles": [],
+    "createdAt": 1797099076310,
+    "updatedAt": 1797230745503
+  },
+  "viewState": {
+    "schemaVersion": 1,
+    "bundleCollapsed": {},
+    "groupCollapsed": {
+      "grp_map": true,
+      "grp_ap": true,
+      "grp_fire": true,
+      "grp_siege": true,
+      "grp_heroes": true,
+      "grp_skills": true
+    },
+    "nodeSizes": {}
+  },
+  "comparisonRuns": []
+}

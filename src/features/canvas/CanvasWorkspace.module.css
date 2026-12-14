@@ -123,3 +123,11 @@
   text-align: center;
   line-height: 1.8;
 }
+
+.toolbar { flex-wrap: wrap; max-width: calc(100% - 24px); }
+@media (max-width: 1140px) { .legend { display: none; } }
+
+.wrapper { display:flex; flex-direction:column; }
+.toolbar { position:relative; left:auto; top:auto; align-self:flex-start; margin:8px 12px; }
+.wrapper :global(.react-flow) { flex:1; min-height:0; }
+.hint { position:static; align-self:center; pointer-events:none; }

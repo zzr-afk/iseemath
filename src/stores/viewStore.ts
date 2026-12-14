@@ -76,6 +76,15 @@ export const useViewStore = create<ViewStore>((set) => ({
   },
 
   replaceViewState(viewState) {
-    set((state) => ({ viewState, viewRevision: state.viewRevision + 1 }));
+    set((state) => ({
+      viewState: {
+        ...viewState,
+        schemaVersion: 1,
+        bundleCollapsed: viewState.bundleCollapsed ?? {},
+        groupCollapsed: viewState.groupCollapsed ?? {},
+        nodeSizes: viewState.nodeSizes ?? {},
+      },
+      viewRevision: state.viewRevision + 1,
+    }));
   },
 }));

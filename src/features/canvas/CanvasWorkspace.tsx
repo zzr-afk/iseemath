@@ -8,6 +8,7 @@ import {
   ReactFlow,
   applyEdgeChanges,
   applyNodeChanges,
+  type ReactFlowInstance,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -50,8 +51,7 @@ import {
   findGlobalNameConflict,
 } from '@/core/model/collection';
 import { collectionSummary, collectionGlobalDependencies } from '@/core/eval/batch';
-import { evaluateProject } from '@/core/eval/projectEval';
-import { computeEvalHash } from '@/core/eval/hash';
+import type { ProjectEvaluation } from '@/core/eval/projectEval';
 import { buildDependencyGraph } from '@/core/graph/dependency';
 import { findCycles } from '@/core/graph/cycle';
 import {
@@ -62,6 +62,7 @@ import {
   proxyIdOf,
 } from '@/core/graph/visibleProxy';
 import { summarizeBundle } from '@/core/graph/bundles';
+import { editorOwnsKey } from '@/utils/keyboard';
 import { formatNumber } from '@/utils/format';
 import { appendDependencyFormula } from './dependencyLink';
 import { nextNodePosition, uniqueNodeName } from './placement';
@@ -107,13 +108,12 @@ interface AggregatedEdge {
   count: number;
 }
 
-export default function CanvasWorkspace() {
+export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluation}) {
   const project = useProjectStore((state) => state.project);
   const runCommand = useProjectStore((state) => state.runCommand);
   const readOnly = useProjectStore((state) => state.readOnly);
   const values = useRuntimeStore((state) => state.values);
   const errors = useRuntimeStore((state) => state.errors);
-  const publishEvaluation = useRuntimeStore((state) => state.publishEvaluation);
   const selectedNodeIds = useUiStore((state) => state.selectedNodeIds);
   const selectedBundleId = useUiStore((state) => state.selectedBundleId);
   const selectNodes = useUiStore((state) => state.selectNodes);
@@ -126,17 +126,11 @@ export default function CanvasWorkspace() {
   const setNodeSizes = useViewStore((state) => state.setNodeSizes);
   const setBundleCollapsed = useViewStore((state) => state.setBundleCollapsed);
 
+  const flow = useRef<ReactFlowInstance | null>(null);
   const [packOpen, setPackOpen] = useState(false);
   const [packName, setPackName] = useState('');
   const [packMode, setPackMode] = useState<BundleSummaryMode>('none');
   const [packMemberId, setPackMemberId] = useState<string | undefined>(undefined);
-
-  const evaluation = useMemo(() => evaluateProject(project), [project]);
-  const evalHash = useMemo(() => computeEvalHash(project), [project]);
-
-  useEffect(() => {
-    publishEvaluation(evalHash, evaluation.values, evaluation.errors);
-  }, [evalHash, evaluation, publishEvaluation]);
 
   const childCounts = useMemo(() => {
     const counts = new Map<NodeId, number>();
@@ -621,7 +615,7 @@ export default function CanvasWorkspace() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      if (editorOwnsKey(event) || useProjectStore.getState().readOnly) {
         return;
       }
       if (selectedEdgesRef.current.length === 0) return;
@@ -894,6 +888,15 @@ export default function CanvasWorkspace() {
             整理
           </Button>
         </Tooltip>
+        <Button size="small" disabled={!hasNodes} onClick={() => {
+          const api = flow.current;
+          if (!api) return;
+          const ids = new Set(selectedNodeIds);
+          const targets = api.getNodes().filter(n => n.selected || ids.has(n.id));
+          const center = targets[0] ?? api.getNodes()[0];
+          if (center) void api.fitView({ nodes: [center], minZoom: 1, maxZoom: 1.15, duration: 200 });
+        }}>聚焦</Button>
+        <Button size="small" disabled={!hasNodes} onClick={() => void flow.current?.fitView({ padding: 0.18, duration: 200 })}>全图</Button>
         <Segmented
           size="small"
           value={edgeFilter}
@@ -935,7 +938,12 @@ export default function CanvasWorkspace() {
         deleteKeyCode={null}
         selectionOnDrag
         fitView
-        fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+        onInit={instance => { flow.current = instance; }}
+        fitViewOptions={{
+          padding: 0.18, minZoom: 0.88, maxZoom: 1,
+          nodes: selectedNodeIds.length && flowNodes.some(node => selectedNodeIds.includes(node.id))
+            ? flowNodes.filter(node => selectedNodeIds.includes(node.id)) : undefined,
+        }}
         minZoom={0.2}
         maxZoom={2.5}
         proOptions={{ hideAttribution: true }}

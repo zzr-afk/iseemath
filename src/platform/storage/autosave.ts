@@ -1,3 +1,4 @@
+import { useUiStore } from '@/stores/uiStore';
 import { nanoid } from 'nanoid';
 import { useProjectStore } from '@/stores/projectStore';
 import { createEmptyViewState, useViewStore } from '@/stores/viewStore';
@@ -39,8 +40,9 @@ let leaseToken: number | null = null;
 let baseRevision = 0;
 let suppress = false;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let saveInFlight = false;
-let saveQueued = false;
+let saveInFlight: Promise<void> | null = null;
+let dirty = false;
+let switching = false;
 let viewTimer: ReturnType<typeof setTimeout> | null = null;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let channel: BroadcastChannel | null = null;
@@ -58,6 +60,8 @@ function canSave(): boolean {
 
 function scheduleSave(delay = SAVE_DEBOUNCE_MS): void {
   if (!canSave()) return;
+  dirty = true;
+  usePersistenceStore.getState().setStatus('saving', '正在保存本地修改');
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -74,16 +78,20 @@ function scheduleViewSave(delay = SAVE_DEBOUNCE_MS): void {
   }, delay);
 }
 
-async function performSave(): Promise<void> {
+function performSave(): Promise<void> {
+  if (saveInFlight) return saveInFlight;
+  if (!dirty || !canSave()) return Promise.resolve();
+  saveInFlight = writePending().finally(() => {
+    saveInFlight = null;
+    if (dirty && canSave() && usePersistenceStore.getState().status === 'saving') scheduleSave(0);
+  });
+  return saveInFlight;
+}
+
+async function writePending(): Promise<void> {
   const pid = activeProjectId;
   const token = leaseToken;
   if (!pid || token === null) return;
-  if (saveInFlight) {
-    saveQueued = true;
-    return;
-  }
-
-  saveInFlight = true;
   const state = useProjectStore.getState();
   const snapshotRevision = state.docRevision;
   const doc = state.project;
@@ -91,8 +99,10 @@ async function performSave(): Promise<void> {
 
   try {
     const nextRevision = await saveDoc(pid, doc, baseRevision, token);
+    if (activeProjectId !== pid || token !== leaseToken) return;
     baseRevision = nextRevision;
-    usePersistenceStore.getState().markSaved(Date.now());
+    dirty = useProjectStore.getState().docRevision !== snapshotRevision;
+    if (!dirty) usePersistenceStore.getState().markSaved(Date.now());
     void deleteDraft(pid, tabId).catch(() => undefined);
     channel?.postMessage({
       type: 'docChanged',
@@ -101,31 +111,58 @@ async function performSave(): Promise<void> {
       tabId,
     });
   } catch (error) {
-    if (error instanceof CasConflictError) {
+    if (activeProjectId !== pid || token !== leaseToken) return;
+    if (error instanceof CasConflictError || error instanceof LeaseLostError) {
       try {
-        await saveDraft(pid, tabId, doc, baseRevision);
+        await saveDraft(pid, tabId, useProjectStore.getState().project, baseRevision);
       } catch {
         // The in-memory document is still intact; the user can export it.
       }
+      leaseToken = null;
       usePersistenceStore.getState().setDraftAvailable(true);
       usePersistenceStore
         .getState()
-        .setStatus('conflict', '项目已在其他标签页修改，本地改动已存为草稿');
+        .setStatus('conflict', '项目写入冲突，请先导出本地修改再重新载入');
       useProjectStore.getState().setReadOnly(true);
-    } else if (error instanceof LeaseLostError) {
-      downgradeToReadOnly();
     } else {
       usePersistenceStore
         .getState()
         .setStatus('error', error instanceof Error ? error.message : String(error));
     }
+  }
+}
+
+// Drain edits, including changes made while the previous IndexedDB transaction ran.
+async function switchProject(load: () => Promise<void>): Promise<void> {
+  if (switching) throw new Error('正在切换项目，请稍候');
+  switching = true;
+  const previous = activeProjectId;
+  const token = leaseToken;
+  const wasReadOnly = useProjectStore.getState().readOnly;
+  try {
+    while (dirty || saveInFlight) {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      if (!canSave()) throw new Error('修改尚未保存，请先导出本地草稿');
+      await performSave();
+      if (dirty && usePersistenceStore.getState().status !== 'saving') {
+        throw new Error('未能保存当前项目，已取消切换，请先导出备份');
+      }
+    }
+    useProjectStore.getState().setReadOnly(true);
+    if (viewTimer) {
+      clearTimeout(viewTimer);
+      viewTimer = null;
+      await performViewSave();
+    }
+    await load();
+    if (previous && token !== null && previous !== activeProjectId) {
+      await releaseLease(previous, tabId, token).catch(() => undefined);
+    }
   } finally {
-    saveInFlight = false;
-    if (saveQueued) {
-      saveQueued = false;
-      if (canSave()) scheduleSave(0);
-    } else if (canSave() && useProjectStore.getState().docRevision !== snapshotRevision) {
-      scheduleSave(0);
+    switching = false;
+    if (previous === activeProjectId && token === leaseToken && usePersistenceStore.getState().status !== 'conflict') {
+      useProjectStore.getState().setReadOnly(wasReadOnly);
     }
   }
 }
@@ -137,13 +174,18 @@ async function performViewSave(): Promise<void> {
   try {
     await saveViewState(pid, useViewStore.getState().viewState, token);
   } catch (error) {
-    if (error instanceof LeaseLostError) downgradeToReadOnly();
+    if (error instanceof LeaseLostError && pid === activeProjectId && token === leaseToken) downgradeToReadOnly();
   }
 }
 
 function downgradeToReadOnly(): void {
   leaseToken = null;
   useProjectStore.getState().setReadOnly(true);
+  if (dirty) {
+    usePersistenceStore.getState().setDraftAvailable(true);
+    usePersistenceStore.getState().setStatus('conflict', '写入权限变更，请先导出本地草稿');
+    return;
+  }
   usePersistenceStore
     .getState()
     .setStatus('readonly', '另一个标签页正在编辑该项目，本页为只读');
@@ -165,41 +207,41 @@ function startHeartbeat(): void {
 
 async function heartbeatTick(): Promise<void> {
   const pid = activeProjectId;
-  if (!pid || !persistenceEnabled) return;
+  if (!pid || !persistenceEnabled || switching) return;
   if (usePersistenceStore.getState().status === 'conflict') return;
 
   if (leaseToken === null) {
     await tryTakeover(pid);
     return;
   }
-  const ok = await heartbeat(pid, tabId, leaseToken).catch(() => false);
-  if (!ok) downgradeToReadOnly();
+  const token = leaseToken;
+  const ok = await heartbeat(pid, tabId, token).catch(() => false);
+  if (!ok && !switching && pid === activeProjectId && token === leaseToken) downgradeToReadOnly();
 }
 
 async function tryTakeover(pid: string): Promise<void> {
   const token = await acquireLease(pid, tabId).catch(() => null);
   if (token === null) return;
   const row = await loadProjectRow(pid);
-  if (!row) return;
+  if (!row || switching || pid !== activeProjectId || leaseToken !== null || dirty) return;
   await activateRow(row, token);
 }
 
 async function reloadFollowerDocument(): Promise<void> {
   const pid = activeProjectId;
-  if (!pid || leaseToken !== null) return;
+  if (!pid || leaseToken !== null || switching || dirty) return;
   const row = await loadProjectRow(pid);
-  if (!row || row.docRevision <= baseRevision) return;
+  const view = await loadViewState(pid).catch(() => undefined);
+  if (!row || row.docRevision <= baseRevision || pid !== activeProjectId ||
+      leaseToken !== null || switching || dirty) return;
   suppress = true;
   useProjectStore.getState().loadProject(row.doc, true);
-  const view = await loadViewState(pid).catch(() => undefined);
-  useViewStore
-    .getState()
-    .replaceViewState(view?.viewState ?? createEmptyViewState());
+  useViewStore.getState().replaceViewState(view?.viewState ?? createEmptyViewState());
   suppress = false;
   baseRevision = row.docRevision;
 }
 
-async function activateRow(row: ProjectRow, token: number | null): Promise<void> {
+async function activateRow(row: ProjectRow, token: number | null, initialView?: ProjectViewState): Promise<void> {
   stopHeartbeat();
   if (saveTimer) {
     clearTimeout(saveTimer);
@@ -210,16 +252,18 @@ async function activateRow(row: ProjectRow, token: number | null): Promise<void>
     viewTimer = null;
   }
 
+  const view = initialView ?? (await loadViewState(row.id).catch(() => undefined))?.viewState;
+  dirty = false;
   activeProjectId = row.id;
   baseRevision = row.docRevision;
   leaseToken = token;
 
   suppress = true;
+  useUiStore.setState({selectedNodeIds: [], selectedBundleId: null, editingCollectionId: null, focusedRelationId: null});
   useProjectStore.getState().loadProject(row.doc, true);
-  const view = await loadViewState(row.id).catch(() => undefined);
   useViewStore
     .getState()
-    .replaceViewState(view?.viewState ?? createEmptyViewState());
+    .replaceViewState(view ?? createEmptyViewState());
   suppress = false;
 
   useProjectStore.getState().setReadOnly(token === null);
@@ -270,11 +314,27 @@ function setupChannel(): void {
 }
 
 function setupUnload(): void {
-  window.addEventListener('beforeunload', () => {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && dirty) void performSave();
+  });
+  window.addEventListener('beforeunload', (event) => {
+    if (!dirty) return;
+    void performSave();
+    event.preventDefault();
+    event.returnValue = true;
+  });
+  window.addEventListener('pagehide', () => {
     if (activeProjectId && leaseToken !== null) {
       void releaseLease(activeProjectId, tabId, leaseToken).catch(() => undefined);
     }
-    channel?.close();
+    stopHeartbeat();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && persistenceEnabled) {
+      downgradeToReadOnly();
+      startHeartbeat();
+      void heartbeatTick();
+    }
   });
 }
 
@@ -353,8 +413,10 @@ export async function createNewProject(name = '新的数值模型'): Promise<voi
     useViewStore.getState().replaceViewState(createEmptyViewState());
     return;
   }
-  const row = await createProjectRecord(project);
-  await activateRow(row, await acquireLease(project.id, tabId));
+  await switchProject(async () => {
+    const row = await createProjectRecord(project);
+    await activateRow(row, await acquireLease(project.id, tabId));
+  });
 }
 
 export async function exportCurrentProject(): Promise<void> {
@@ -440,16 +502,12 @@ export async function importProjectFromText(text: string): Promise<void> {
     return;
   }
 
-  const row = await createProjectRecord(imported);
-  const token = await acquireLease(imported.id, tabId);
-  await activateRow(row, token);
-  if (token !== null && envelope.viewState) {
-    try {
-      await saveViewState(imported.id, envelope.viewState, token);
-    } catch {
-      // View state is cosmetic; ignore failure.
-    }
-  }
+  await switchProject(async () => {
+    const row = await createProjectRecord(imported);
+    const token = await acquireLease(imported.id, tabId);
+    await activateRow(row, token, envelope.viewState);
+    if (token !== null && envelope.viewState) await performViewSave();
+  });
 }
 
 export async function reloadCurrentFromStorage(): Promise<void> {
@@ -457,7 +515,7 @@ export async function reloadCurrentFromStorage(): Promise<void> {
   if (!pid) return;
   const row = await loadProjectRow(pid);
   if (!row) throw new Error('本地没有找到该项目');
-  await activateRow(row, leaseToken);
+  await activateRow(row, await acquireLease(pid, tabId));
   try {
     await deleteDraft(pid, tabId);
   } catch {
@@ -477,10 +535,13 @@ export async function listProjects(): Promise<{ id: string; name: string; update
 }
 
 export async function openProject(projectId: string): Promise<void> {
-  const row = await loadProjectRow(projectId);
-  if (!row) throw new Error('项目不存在');
-  const token = await acquireLease(projectId, tabId);
-  await activateRow(row, token);
+  if (projectId === activeProjectId) return;
+  await switchProject(async () => {
+    const token = await acquireLease(projectId, tabId);
+    const row = await loadProjectRow(projectId);
+    if (!row) throw new Error('项目不存在');
+    await activateRow(row, token);
+  });
 }
 
 function downloadJson(value: unknown, filename: string): void {

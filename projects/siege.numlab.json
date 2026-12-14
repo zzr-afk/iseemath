@@ -1,0 +1,362 @@
+{
+  "format": "numlab",
+  "schemaVersion": 1,
+  "appVersion": "0.1.0",
+  "exportedAt": 1797213746000,
+  "project": {
+    "schemaVersion": 1,
+    "id": "date_siege_step",
+    "name": "晨昏之战 · 让路与拆塔",
+    "description": "F1 推塔演练。远光最后 2 AP 原地打一次或侧移，下一回合都再打一次。前兵是唯一能进入掩护范围的小兵，英雄不离开塔的射程。改前兵生命为 8 或外塔生命为 3，比对三个结局。只计这座外塔与两次决策。",
+    "createdAt": 1797213746000,
+    "updatedAt": 1797213746000,
+    "nodes": {
+      "var_外塔生命": {
+        "id": "var_外塔生命",
+        "name": "外塔生命",
+        "label": "外塔生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": null,
+        "description": "当前生命为 1 至 60 的整数。试填 3，比较哪条路线先拆塔。",
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "value": 60
+      },
+      "var_英雄攻击": {
+        "id": "var_英雄攻击",
+        "name": "英雄攻击",
+        "label": "英雄攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": null,
+        "description": "取正整数。假定两次攻击时攻击力相同。",
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 155
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "value": 13
+      },
+      "var_英雄生命": {
+        "id": "var_英雄生命",
+        "name": "英雄生命",
+        "label": "英雄生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": null,
+        "description": "侧移后仍在塔射程内。试填 6，检查能否活到下一回合。",
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 310
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "value": 80
+      },
+      "var_英雄防御": {
+        "id": "var_英雄防御",
+        "name": "英雄防御",
+        "label": "英雄防御",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": null,
+        "description": "仅计外塔的物理攻击，无护盾、分担与回复。",
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 465
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "value": 2
+      },
+      "var_外塔攻击": {
+        "id": "var_外塔攻击",
+        "name": "外塔攻击",
+        "label": "外塔攻击",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": null,
+        "description": "塔只开火一次，优先打进入射程的兵。",
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 620
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "value": 8
+      },
+      "var_前兵生命": {
+        "id": "var_前兵生命",
+        "name": "前兵生命",
+        "label": "前兵生命",
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "parentId": null,
+        "description": "填 0 表示没有小兵赶到，1 至 8 能挡一炮，9 以上可留下掩护。",
+        "tags": [],
+        "position": {
+          "x": 0,
+          "y": 775
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "value": 32
+      },
+      "var_无兵伤害": {
+        "id": "var_无兵伤害",
+        "name": "无兵伤害",
+        "label": "无兵伤害",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "攻击为整数，乘以 20% 后四舍五入，保底 1。",
+        "tags": [],
+        "position": {
+          "x": 315,
+          "y": 155
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(1,floor(英雄攻击*0.2+0.5))"
+      },
+      "var_首击后塔血": {
+        "id": "var_首击后塔血",
+        "name": "首击后塔血",
+        "label": "首击后塔血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "原地花 2 AP 立即打塔。",
+        "tags": [],
+        "position": {
+          "x": 315,
+          "y": 0
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(0,外塔生命-无兵伤害)"
+      },
+      "var_塔击损血": {
+        "id": "var_塔击损血",
+        "name": "塔击损血",
+        "label": "塔击损血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "英雄承受的单次塔击。",
+        "tags": [],
+        "position": {
+          "x": 315,
+          "y": 465
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(1,外塔攻击-英雄防御)"
+      },
+      "var_前兵余血": {
+        "id": "var_前兵余血",
+        "name": "前兵余血",
+        "label": "前兵余血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "让路时只有最前一兵能走进塔的 3 格范围。",
+        "tags": [],
+        "position": {
+          "x": 315,
+          "y": 775
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(0,前兵生命-外塔攻击)"
+      },
+      "var_原地英雄余血": {
+        "id": "var_原地英雄余血",
+        "name": "原地英雄余血",
+        "label": "原地英雄余血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "先拆掉塔，英雄就不会挨打。",
+        "tags": [],
+        "position": {
+          "x": 630,
+          "y": 310
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(0,英雄生命-if(首击后塔血>0,塔击损血,0))"
+      },
+      "var_让路英雄余血": {
+        "id": "var_让路英雄余血",
+        "name": "让路英雄余血",
+        "label": "让路英雄余血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "即便前兵阵亡，它也已经挡下这一炮。",
+        "tags": [],
+        "position": {
+          "x": 630,
+          "y": 465
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(0,英雄生命-if(前兵生命>0,0,塔击损血))"
+      },
+      "var_让路下击": {
+        "id": "var_让路下击",
+        "name": "让路下击",
+        "label": "让路下击",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "parentId": null,
+        "description": "前兵仍存活时才能打出全额伤害。",
+        "tags": [],
+        "position": {
+          "x": 630,
+          "y": 775
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "if(让路英雄余血>0,if(前兵余血>0,英雄攻击,无兵伤害),0)"
+      },
+      "var_原地塔余血": {
+        "id": "var_原地塔余血",
+        "name": "原地塔余血",
+        "label": "原地塔余血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "原地挡住兵线，若仍存活，下回合继续无兵打一击。",
+        "tags": [],
+        "position": {
+          "x": 945,
+          "y": 0
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(0,首击后塔血-if(原地英雄余血>0,无兵伤害,0))"
+      },
+      "var_让路塔余血": {
+        "id": "var_让路塔余血",
+        "name": "让路塔余血",
+        "label": "让路塔余血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "本回合侧移，若仍存活，下回合打一次。",
+        "tags": [],
+        "position": {
+          "x": 945,
+          "y": 775
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "max(0,外塔生命-让路下击)"
+      },
+      "var_多保生命": {
+        "id": "var_多保生命",
+        "name": "多保生命",
+        "label": "多保生命",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "让路给英雄节省的生命。结合塔血比较。",
+        "tags": [],
+        "position": {
+          "x": 945,
+          "y": 465
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "让路英雄余血-原地英雄余血"
+      },
+      "var_多拆塔血": {
+        "id": "var_多拆塔血",
+        "name": "多拆塔血",
+        "label": "多拆塔血",
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "parentId": null,
+        "description": "正值表示让路能多打这么多点。若为零，还应比较哪一回合先拆塔。",
+        "tags": [],
+        "position": {
+          "x": 1260,
+          "y": 310
+        },
+        "unit": "点",
+        "precision": 0,
+        "createdAt": 1797213746000,
+        "updatedAt": 1797213746000,
+        "formula": "原地塔余血-让路塔余血"
+      }
+    },
+    "datasets": [],
+    "views": [],
+    "comparisons": [],
+    "tombstones": [],
+    "relations": [],
+    "bundles": []
+  }
+}

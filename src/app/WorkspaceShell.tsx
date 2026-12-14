@@ -1,5 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
-import { Button, Tag, Tooltip } from 'antd';
+import { evaluateProject } from '@/core/eval/projectEval';
+import { computeEvalHash } from '@/core/eval/hash';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { Button, Tooltip } from 'antd';
 import {
   ApartmentOutlined,
   BarChartOutlined,
@@ -10,8 +12,10 @@ import {
   UndoOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
+import { editorOwnsKey } from '@/utils/keyboard';
 import CanvasWorkspace from '@/features/canvas/CanvasWorkspace';
 import DataListWorkspace from '@/features/list/DataListWorkspace';
+import CompareWorkspace from '@/features/compare/CompareWorkspace';
 import LogWorkspace from '@/features/logs/LogWorkspace';
 import VariableTree from '@/features/tree/VariableTree';
 import InspectorPanel from '@/features/inspector/InspectorPanel';
@@ -51,7 +55,11 @@ export default function WorkspaceShell() {
   const relationFocusNonce = useUiStore((state) => state.relationFocusNonce);
   const runCommand = useProjectStore((state) => state.runCommand);
   const docRevision = useProjectStore((state) => state.docRevision);
-  const errors = useRuntimeStore((state) => state.errors);
+  const evaluation = useMemo(() => evaluateProject(project), [project]);
+  const errors = evaluation.errors;
+  useEffect(() => {
+    useRuntimeStore.getState().publishEvaluation(computeEvalHash(project), evaluation.values, evaluation.errors);
+  }, [project, evaluation]);
   const readOnly = useProjectStore((state) => state.readOnly);
 
   const nodes = Object.values(project.nodes);
@@ -64,6 +72,7 @@ export default function WorkspaceShell() {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (editorOwnsKey(event) || readOnly) return;
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'z') {
         event.preventDefault();
@@ -74,9 +83,7 @@ export default function WorkspaceShell() {
         redo();
       } else if (
         (event.key === 'Delete' || event.key === 'Backspace') &&
-        (selectedNodeIds.length > 0 || selectedBundleId) &&
-        !(event.target instanceof HTMLInputElement) &&
-        !(event.target instanceof HTMLTextAreaElement)
+        activeTab === 'canvas' && (selectedNodeIds.length > 0 || selectedBundleId)
       ) {
         event.preventDefault();
         if (selectedBundleId) {
@@ -94,6 +101,8 @@ export default function WorkspaceShell() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [
+    activeTab,
+    readOnly,
     undo,
     redo,
     selectedNodeIds,
@@ -212,7 +221,7 @@ export default function WorkspaceShell() {
                   </div>
                 </div>
                 <div className={styles.canvasStage}>
-                  <CanvasWorkspace />
+                  <CanvasWorkspace key={project.id} evaluation={evaluation} />
                 </div>
               </section>
 
@@ -366,25 +375,14 @@ export default function WorkspaceShell() {
                 </div>
               </div>
               <div className={styles.logsBody}>
-                <LogWorkspace />
+                <LogWorkspace key={project.id} />
               </div>
             </section>
           )}
 
           {activeTab === 'compare' && (
             <section className={styles.panel}>
-              <div className={styles.panelHead}>
-                <div>
-                  <h2>对比分析</h2>
-                  <p className={styles.subtle}>模型输出与真实日志的误差分析将在 M4 开放。</p>
-                </div>
-                <Tag bordered={false} color="processing">
-                  规划中
-                </Tag>
-              </div>
-              <div className={styles.emptyNote}>
-                当前可以先完成「建模画布 → 关系结构 → 日志分析」的闭环；对比分析会在后续版本接入。
-              </div>
+              <CompareWorkspace key={project.id} project={project} />
             </section>
           )}
         </main>

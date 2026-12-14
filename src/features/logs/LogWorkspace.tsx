@@ -27,7 +27,8 @@ import type { AnalysisView, DatasetMeta, FieldType } from '@/core/model/types';
 import type { ColumnarTable } from '@/core/logs/parse';
 import { importDataset, type ImportDatasetResult } from '@/core/logs/importDataset';
 import type { SupportedEncoding } from '@/core/logs/decode';
-import { aggregateTable, type AggregateResult } from '@/core/logs/aggregate';
+import { useAggregation } from './useAggregation';
+import type { AggregateOptions } from '@/core/logs/aggregate';
 import { computeSchemaHash } from '@/core/logs/datasetHash';
 import { checkDatasetRunnable } from '@/core/logs/datasetRunnable';
 import {
@@ -64,12 +65,12 @@ interface PendingImport {
   result: ImportDatasetResult;
 }
 
-function formatCell(value: string | number | null, type: FieldType) {
+function formatCell(value: string | number | null, type: FieldType, timeZone?: string) {
   if (value === null || value === undefined) {
     return <span className={styles.nullCell}>—</span>;
   }
   if (type === 'date' && typeof value === 'number') {
-    return new Date(value).toLocaleString('zh-CN', { hour12: false });
+    return new Date(value).toLocaleString('zh-CN', { hour12: false, timeZone });
   }
   if (typeof value === 'number') {
     return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(6)));
@@ -97,7 +98,7 @@ function tableToRows(table: ColumnarTable, limit: number): Record<string, unknow
   return rows;
 }
 
-function previewColumns(table: ColumnarTable) {
+function previewColumns(table: ColumnarTable, timeZone?: string) {
   return table.columns.map((column, index) => {
     const vector = table.vectors[index]!;
     return {
@@ -117,7 +118,7 @@ function previewColumns(table: ColumnarTable) {
           </div>
         </div>
       ),
-      render: (value: string | number | null) => formatCell(value, column.type),
+      render: (value: string | number | null) => formatCell(value, column.type, timeZone),
     };
   });
 }
@@ -553,31 +554,24 @@ export default function LogWorkspace() {
     }
   };
 
-  const aggregation = useMemo<{ result?: AggregateResult; error?: string }>(() => {
-    if (!table || !selectedMeta || mode !== 'analysis') return {};
+  const options = useMemo<AggregateOptions | null>(() => {
+    if (!table || !selectedMeta || mode !== 'analysis') return null;
     const bucketField =
       query.timeBucketUnit === 'raw'
         ? undefined
         : selectedMeta.columns.find(
             (column) => column.type === 'date' && query.groupBy.includes(column.id),
           );
-    try {
-      return {
-        result: aggregateTable(table, {
-          filters: query.filters,
-          groupBy: query.groupBy,
-          metrics: query.metrics,
-          timeBucket:
-            bucketField && query.timeBucketUnit !== 'raw'
-              ? { fieldId: bucketField.id, unit: query.timeBucketUnit }
-              : undefined,
-          timeZone: selectedMeta.timeZone,
-        }),
-      };
-    } catch (error) {
-      return { error: error instanceof Error ? error.message : String(error) };
-    }
+    return {
+      filters: query.filters,
+      groupBy: query.groupBy,
+      metrics: query.metrics,
+      timeBucket: bucketField && query.timeBucketUnit !== 'raw'
+        ? { fieldId: bucketField.id, unit: query.timeBucketUnit } : undefined,
+      timeZone: selectedMeta.timeZone,
+    };
   }, [mode, query, selectedMeta, table]);
+  const aggregation = useAggregation(table, options);
 
   const saveAnalysisView = () => {
     if (!selectedMeta) return;
@@ -664,7 +658,7 @@ export default function LogWorkspace() {
     [pending],
   );
   const dataRows = useMemo(() => (table ? tableToRows(table, PREVIEW_ROWS) : []), [table]);
-  const dataCols = useMemo(() => (table ? previewColumns(table) : []), [table]);
+  const dataCols = useMemo(() => (table ? previewColumns(table, selectedMeta?.timeZone) : []), [table, selectedMeta?.timeZone]);
 
   const aggregateRows = useMemo(() => {
     if (!aggregation.result) return [];
@@ -684,9 +678,9 @@ export default function LogWorkspace() {
       dataIndex: String(index),
       title: column.name,
       width: 150,
-      render: (value: string | number | null) => formatCell(value, column.type),
+      render: (value: string | number | null) => formatCell(value, column.type, selectedMeta?.timeZone),
     }));
-  }, [aggregation.result]);
+  }, [aggregation.result, selectedMeta?.timeZone]);
 
   const selectedRuntime = selectedId ? datasetRuntime[selectedId] : undefined;
   const totalNull = table
@@ -921,12 +915,13 @@ export default function LogWorkspace() {
             {table && !loading && mode === 'analysis' && (
               <div className={styles.analysis}>
                 <QueryBuilder columns={selectedMeta.columns} config={query} onChange={setQuery} />
+                {aggregation.pending && <p>正在计算分组与指标…</p>}
                 {aggregation.error && (
                   <Alert type="error" showIcon message={aggregation.error} />
                 )}
                 {aggregation.result && (
                   <>
-                    <ChartPanel
+                    <ChartPanel timeZone={selectedMeta?.timeZone}
                       result={aggregation.result}
                       chartType={query.chartType}
                       timeUnit={query.timeBucketUnit === 'raw' ? undefined : query.timeBucketUnit}
@@ -944,7 +939,7 @@ export default function LogWorkspace() {
                         保存视图
                       </Button>
                       <span className={styles.saveHint}>
-                        筛选后 {aggregation.result.filteredRows} 行 · 共{' '}
+                        {selectedMeta?.timeZone && selectedMeta.timeZone + ' · '}筛选后 {aggregation.result.filteredRows} 行 · 共{' '}
                         {aggregation.result.rows.length} 组
                         {aggregation.result.truncated ? '（已截断）' : ''}
                       </span>

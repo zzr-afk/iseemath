@@ -89,10 +89,8 @@ export function evaluateProject(project: Project): ProjectEvaluation {
   const errors: Record<NodeId, string | undefined> = {};
   const byId = new Map(variables.map((node) => [node.id, node]));
 
-  for (const nodeId of nodeIds) {
-    if (inCycle.has(nodeId) || cyclic.includes(nodeId)) {
-      errors[nodeId] = '循环引用';
-    }
+  for (const nodeId of cyclic) {
+    errors[nodeId] = inCycle.has(nodeId) ? '循环引用' : '上游存在循环引用，暂时无法计算';
   }
 
   function getByName(name: string): number | undefined {
