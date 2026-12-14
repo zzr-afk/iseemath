@@ -1,6 +1,6 @@
 import { evaluateProject } from '@/core/eval/projectEval';
 import { computeEvalHash } from '@/core/eval/hash';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { Button, Tooltip } from 'antd';
 import {
   ApartmentOutlined,
@@ -15,14 +15,11 @@ import {
 import { editorOwnsKey } from '@/utils/keyboard';
 import CanvasWorkspace from '@/features/canvas/CanvasWorkspace';
 import DataListWorkspace from '@/features/list/DataListWorkspace';
-import CompareWorkspace from '@/features/compare/CompareWorkspace';
-import LogWorkspace from '@/features/logs/LogWorkspace';
 import VariableTree from '@/features/tree/VariableTree';
 import InspectorPanel from '@/features/inspector/InspectorPanel';
 import ProjectMenu from '@/features/project/ProjectMenu';
 import BundlePanel from '@/features/bundle/BundlePanel';
 import CollectionEditor from '@/features/collection/CollectionEditor';
-import RelationsPanel from '@/features/relations/RelationsPanel';
 import { useProjectStore } from '@/stores/projectStore';
 import { deleteNode, dissolveBundle } from '@/core/model/commands';
 import { useRuntimeStore } from '@/stores/runtimeStore';
@@ -30,6 +27,9 @@ import { useViewStore } from '@/stores/viewStore';
 import { useUiStore, type WorkspaceTab } from '@/stores/uiStore';
 import styles from './WorkspaceShell.module.css';
 
+const LogWorkspace = lazy(() => import('@/features/logs/LogWorkspace'));
+const CompareWorkspace = lazy(() => import('@/features/compare/CompareWorkspace'));
+const RelationsPanel = lazy(() => import('@/features/relations/RelationsPanel'));
 const TABS: { key: WorkspaceTab; label: string; icon: ReactNode }[] = [
   { key: 'canvas', label: '建模画布', icon: <ApartmentOutlined /> },
   { key: 'data', label: '数据列表', icon: <UnorderedListOutlined /> },
@@ -200,6 +200,7 @@ export default function WorkspaceShell() {
         </nav>
 
         <main className={styles.main}>
+          <Suspense fallback={<div className={styles.emptyNote}>加载中…</div>}>
           {activeTab === 'canvas' && (
             <div className={styles.stack}>
               <section className={styles.panel}>
@@ -345,6 +346,7 @@ export default function WorkspaceShell() {
               <CompareWorkspace key={project.id} project={project} />
             </section>
           )}
+          </Suspense>
         </main>
       </div>
       <CollectionEditor />

@@ -242,6 +242,9 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
             error: errors[node.id],
             selected,
             source: node.variableKind === 'constant',
+            output: node.role === 'output',
+            compact: node.tags.includes('compact'),
+            inputValue: node.variableKind === 'constant' && !readOnly ? node.value ?? 0 : undefined,
           },
         });
       }
@@ -273,6 +276,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
   }, [
     project.nodes,
     project.bundles,
+    readOnly,
     values,
     errors,
     selectedNodeIds,
@@ -938,7 +942,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
         fitView
         onInit={instance => { flow.current = instance; }}
         fitViewOptions={{
-          padding: 0.18, minZoom: 0.88, maxZoom: 1,
+          padding: 0.08, minZoom: flowNodes.length <= 10 ? 0.32 : 0.88, maxZoom: 1.22,
           nodes: selectedNodeIds.length && flowNodes.some(node => selectedNodeIds.includes(node.id))
             ? flowNodes.filter(node => selectedNodeIds.includes(node.id)) : undefined,
         }}
@@ -948,8 +952,8 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
         defaultEdgeOptions={{ type: 'default' }}
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#1a2734" />
-        <Controls showInteractive={false} />
-        <MiniMap
+        <Controls position={flowNodes.length <= 10 ? 'bottom-right' : 'bottom-left'} showInteractive={false} />
+        {flowNodes.length > 10 && <MiniMap
           pannable
           zoomable
           nodeColor={(node) => {
@@ -957,7 +961,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
             return node.type === 'group' ? '#5c4a8f' : '#2c4a66';
           }}
           maskColor="rgba(8, 12, 17, 0.78)"
-        />
+        />}
       </ReactFlow>
 
       <div className={styles.legend}>

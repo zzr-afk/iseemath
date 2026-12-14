@@ -1,4 +1,6 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
+import { updateNode } from '@/core/model/commands';
+import { useProjectStore } from '@/stores/projectStore';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import styles from './nodeStyles.module.css';
 
@@ -11,17 +13,47 @@ export interface VariableNodeData extends Record<string, unknown> {
   selected?: boolean;
   /** Free input: drawn as a dashed "source" node, like the dependency graph. */
   source?: boolean;
+  compact?: boolean;
+  output?: boolean;
+  inputValue?: number;
   /** Only non-scalar cards (data tables) carry a badge; every quantity looks the same. */
   badge?: string;
 }
 
-function VariableNodeView({ data }: NodeProps) {
+function EditableNumber({id, value, label}: {id: string; value: number; label: string}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return <input
+    className={styles.input + ' nodrag nopan nowheel'}
+    type="number" step="any" aria-label={label} value={draft ?? String(value)}
+    onFocus={event => event.currentTarget.select()}
+    onChange={event => setDraft(event.currentTarget.value)}
+    onKeyDown={event => {
+      if (event.nativeEvent.isComposing) return;
+      if (event.key === 'Enter') event.currentTarget.blur();
+      if (event.key === 'Escape') {
+        event.currentTarget.value = String(value);
+        event.currentTarget.blur();
+      }
+    }}
+    onBlur={event => {
+      const next = event.currentTarget.valueAsNumber;
+      setDraft(null);
+      if (!Number.isFinite(next) || next === value) return;
+      useProjectStore.getState().runCommand('修改输入值', project => {
+        const v = project.nodes[id];
+        if (v?.kind === 'variable' && v.variableKind === 'constant') updateNode(project,id,{value:next});
+      });
+    }}
+  />;
+}
+
+function VariableNodeView({ id, data }: NodeProps) {
   const variable = data as VariableNodeData;
   const hasError = Boolean(variable.error);
 
   return (
     <div
-      className={`${styles.node} ${variable.source ? styles.sourceNode : ''} ${
+      className={`${styles.node} ${variable.compact ? styles.compact : ''} ${variable.source ? styles.sourceNode : variable.output ? styles.outputNode : ''} ${
         variable.selected ? styles.selected : ''
       } ${hasError ? styles.errorNode : ''}`}
     >
@@ -59,6 +91,8 @@ function VariableNodeView({ data }: NodeProps) {
         <div className={styles.valueError} title={variable.error}>
           {variable.error}
         </div>
+      ) : variable.inputValue !== undefined ? (
+        <EditableNumber id={id} label={variable.label} value={variable.inputValue}/>
       ) : (
         <div className={styles.value}>{variable.valueText}</div>
       )}

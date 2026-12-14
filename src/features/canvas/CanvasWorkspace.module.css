@@ -131,3 +131,10 @@
 .toolbar { position:relative; left:auto; top:auto; align-self:flex-start; margin:8px 12px; }
 .wrapper :global(.react-flow) { flex:1; min-height:0; }
 .hint { position:static; align-self:center; pointer-events:none; }
+
+@media(max-width:640px){
+  .toolbar { margin:5px; gap:3px; max-width:calc(100% - 10px); padding:3px; }
+  .toolbar :global(.ant-btn) { padding-inline:6px; font-size:12px; }
+  .toolbar :global(.ant-btn-icon) { display:none; }
+  .wrapper :global(.react-flow__controls) { display:flex; bottom:0; }
+}

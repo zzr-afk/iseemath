@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid';
 import { useProjectStore } from '@/stores/projectStore';
 import { createEmptyViewState, useViewStore } from '@/stores/viewStore';
 import { usePersistenceStore } from '@/stores/persistenceStore';
+import { createAttackExample, needsStarter } from '@/core/model/attackExample';
 import { createEmptyProject } from '@/core/model/factories';
 import { validateProject } from '@/core/model/invariants';
 import { parseProject } from '@/core/model/projectSchema';
@@ -351,15 +352,26 @@ async function createProjectRecord(project: Project): Promise<ProjectRow> {
   };
 }
 
+function starter() {
+  return createAttackExample(window.innerWidth <= 640);
+}
+
+function useMemoryStarter() {
+  persistenceEnabled = false;
+  const project = starter();
+  activeProjectId = project.id;
+  useProjectStore.getState().loadProject(project);
+}
+
 async function doInit(): Promise<void> {
-  tabId = getTabId();
+  try { tabId = getTabId(); } catch { tabId = nanoid(); }
   installSubscriptions();
   setupChannel();
   setupUnload();
   started = true;
 
   if (!indexedDbAvailable()) {
-    persistenceEnabled = false;
+    useMemoryStarter();
     usePersistenceStore
       .getState()
       .setStatus('unavailable', '当前浏览器不支持 IndexedDB，改动不会自动保存');
@@ -369,7 +381,7 @@ async function doInit(): Promise<void> {
   try {
     await db.open();
   } catch (error) {
-    persistenceEnabled = false;
+    useMemoryStarter();
     usePersistenceStore
       .getState()
       .setStatus(
@@ -380,20 +392,12 @@ async function doInit(): Promise<void> {
   }
 
   persistenceEnabled = true;
-  let row: ProjectRow | undefined;
-  try {
-    const lastId = localStorage.getItem(LAST_PROJECT_KEY);
-    row = lastId ? await loadProjectRow(lastId) : undefined;
-    if (!row) {
-      const rows = await listProjectRows();
-      row = rows[0];
-    }
-  } catch {
-    row = undefined;
-  }
-
-  if (!row) {
-    row = await createProjectRecord(createEmptyProject('我的数值模型'));
+  let lastId: string | null = null;
+  try { lastId = localStorage.getItem(LAST_PROJECT_KEY); } catch { /* Storage can be disabled. */ }
+  let row = lastId ? await loadProjectRow(lastId) : undefined;
+  if (!row) row = (await listProjectRows())[0];
+  if (!row || needsStarter(row.doc)) {
+    row = await createProjectRecord(starter());
   }
 
   const token = await acquireLease(row.id, tabId);

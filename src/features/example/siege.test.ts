@@ -2,9 +2,9 @@ import { expect, it } from 'vitest';
 import { siegeModel, siegeScan } from './siege';
 import { LAST_PROJECT_KEY, showExampleOnEntry } from '@/app/entry';
 
-it('shows the example on first visit or explicit link without changing the last project', () => {
+it('opens the editor on first visit and keeps existing project selection', () => {
   localStorage.removeItem(LAST_PROJECT_KEY);
-  expect(showExampleOnEntry('')).toBe(true);
+  expect(showExampleOnEntry('')).toBe(false);
   expect(showExampleOnEntry('?workspace')).toBe(false);
   localStorage.setItem(LAST_PROJECT_KEY, 'existing');
   try {

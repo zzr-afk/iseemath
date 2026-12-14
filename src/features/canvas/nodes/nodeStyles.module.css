@@ -166,3 +166,27 @@
 .handleInfluence {
   background: var(--influence);
 }
+
+.outputNode { background:#102f32; border-color:#41a997; }
+.outputNode .dot { background:#70e2c8; }
+.outputNode .value { color:#80f0d5; }
+.sourceNode { border-color:#496078; }
+.sourceNode .dot { background:#f7c273; }
+.input {
+  display:block; width:100%; margin-top:5px; padding:0 4px;
+  border:1px solid #324359; border-radius:5px;
+  background:#101f2d; color:#ffdaa0;
+  font-family:inherit; font-size:17px; font-weight:650; line-height:1.5;
+  font-variant-numeric:tabular-nums;
+}
+.input:hover,.input:focus {border-color:var(--accent); outline:none}
+.compact { width:100px; padding:7px; }
+.compact .header { gap:4px; }
+.compact .dot { width:5px; height:5px; }
+.compact .symbol { display:none; }
+@media(max-width:640px) {
+  .node { width:100px; padding:7px; }
+  .header { gap:4px; }
+  .dot {width:5px;height:5px}
+  .symbol {display:none}
+}

@@ -10,6 +10,7 @@ import {
   openProject,
   reloadCurrentFromStorage,
 } from '@/platform/storage/autosave';
+import { createAttackExample } from '@/core/model/attackExample';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUiStore } from '@/stores/uiStore';
 import { usePersistenceStore } from '@/stores/persistenceStore';
@@ -65,6 +66,16 @@ export default function ProjectMenu() {
         void createNewProject()
           .then(() => message.success('已新建项目'))
           .catch((error) => message.error(error instanceof Error ? error.message : String(error)));
+      },
+    },
+    {
+      key: 'attack-example',
+      label: '从普攻伤害示例新建',
+      onClick: async () => {
+        try {
+          await importProjectFromText(JSON.stringify(createAttackExample(window.innerWidth <= 640)));
+          useUiStore.getState().setActiveTab('canvas');
+        } catch (err) { message.error(String(err)); }
       },
     },
     {
