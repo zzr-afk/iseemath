@@ -54,7 +54,6 @@ export default function WorkspaceShell() {
   const focusedRelationId = useUiStore((state) => state.focusedRelationId);
   const relationFocusNonce = useUiStore((state) => state.relationFocusNonce);
   const runCommand = useProjectStore((state) => state.runCommand);
-  const docRevision = useProjectStore((state) => state.docRevision);
   const evaluation = useMemo(() => evaluateProject(project), [project]);
   const errors = evaluation.errors;
   useEffect(() => {
@@ -134,7 +133,6 @@ export default function WorkspaceShell() {
             <span className={styles.brandMark}>i</span>
             <div>
               <h1>iseemath</h1>
-              <p>数值建模 · 真实日志分析</p>
             </div>
           </div>
 
@@ -208,9 +206,6 @@ export default function WorkspaceShell() {
                 <div className={styles.panelHead}>
                   <div>
                     <h2>建模画布</h2>
-                    <p className={styles.subtle}>
-                      自由拖拽、分组和折叠。卡片只显示数值量，蓝色箭头由「关系结构」里的公式自动生成。
-                    </p>
                   </div>
                   <div className={styles.panelActions}>
                     <span className={styles.badge}>{quantityCount} 个量</span>
@@ -230,7 +225,6 @@ export default function WorkspaceShell() {
                   <div className={styles.panelHead}>
                     <div>
                       <h2>变量</h2>
-                      <p className={styles.subtle}>拖到另一个节点上可改归属；点击在画布中选中。</p>
                     </div>
                   </div>
                   <div className={styles.panelBody}>
@@ -242,7 +236,6 @@ export default function WorkspaceShell() {
                   <div className={styles.panelHead}>
                     <div>
                       <h2>折叠包</h2>
-                      <p className={styles.subtle}>纯显示层：多个包可以独立展开或收起，不影响计算。</p>
                     </div>
                   </div>
                   <div className={styles.panelBody}>
@@ -255,7 +248,6 @@ export default function WorkspaceShell() {
                 <div className={styles.panelHead}>
                   <div>
                     <h2>属性</h2>
-                    <p className={styles.subtle}>选中节点或折叠包后在这里改名、改归属、看公式。</p>
                   </div>
                 </div>
                 <div className={`${styles.panelBody} ${styles.inspectorBody}`}>
@@ -263,27 +255,7 @@ export default function WorkspaceShell() {
                 </div>
               </section>
 
-              <section className={styles.panel}>
-                <div className={styles.panelHead}>
-                  <div>
-                    <h2>使用顺序</h2>
-                    <p className={styles.subtle}>工具的主流程只有一条：先放量，再写关系，然后回画布看箭头与结果。</p>
-                  </div>
-                </div>
-                <ol className={styles.steps}>
-                  <li>
-                    在画布点「变量」新建数值量。所有量使用同一张卡片，默认是值为 0 的自由输入。
-                  </li>
-                  <li>
-                    到「关系结构」给变量写公式。前置量可以在同一行里用 <code>let a = …;</code>{' '}
-                    局部定义，名字只在这一条关系内有效。
-                  </li>
-                  <li>回到画布。公式引用会自动生成蓝色依赖箭头；点箭头会跳回对应的关系行。</li>
-                  <li>
-                    多选变量后点「打包」，把乘区等一组量折叠成一张卡片；折叠包只改变显示，不参与计算。
-                  </li>
-                </ol>
-              </section>
+
             </div>
           )}
 
@@ -293,9 +265,6 @@ export default function WorkspaceShell() {
                 <div className={styles.panelHead}>
                   <div>
                     <h2>数据列表与局域关系</h2>
-                    <p className={styles.subtle}>
-                      左侧点击一个量，右侧显示它的上游推导来源和下游可推导量。
-                    </p>
                   </div>
                 </div>
                 <div className={styles.panelBody}>
@@ -311,9 +280,6 @@ export default function WorkspaceShell() {
                 <div className={styles.panelHead}>
                   <div>
                     <h2>关系结构</h2>
-                    <p className={styles.subtle}>
-                      每条关系就是一行公式。公式里引用到的量会自动在画布上连出箭头；局部量只在这一行内有效。
-                    </p>
                   </div>
                   <div className={styles.panelActions}>
                     <span className={styles.badge}>{relationCount} 条关系</span>
@@ -331,9 +297,6 @@ export default function WorkspaceShell() {
                 <div className={styles.panelHead}>
                   <div>
                     <h2>问题</h2>
-                    <p className={styles.subtle}>
-                      解析失败、未知变量、除零与循环引用都会在这里列出；点击一行可在画布中定位。
-                    </p>
                   </div>
                   <span className={styles.badge}>{problemCount} 个</span>
                 </div>
@@ -369,9 +332,6 @@ export default function WorkspaceShell() {
               <div className={styles.panelHead}>
                 <div>
                   <h2>日志分析</h2>
-                  <p className={styles.subtle}>
-                    导入 CSV / JSONL，筛选、分组、聚合并保存分析视图。数据只留在本机浏览器。
-                  </p>
                 </div>
               </div>
               <div className={styles.logsBody}>
@@ -386,13 +346,6 @@ export default function WorkspaceShell() {
             </section>
           )}
         </main>
-
-        <footer className={styles.footer}>
-          <span>数据保存在本机浏览器 · 自动保存 · 可导出 JSON 备份</span>
-          <span>
-            Ctrl+Z 撤销 · Ctrl+Shift+Z 重做 · Delete 删除选中 · v{docRevision}
-          </span>
-        </footer>
       </div>
       <CollectionEditor />
     </div>

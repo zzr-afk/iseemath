@@ -617,9 +617,6 @@ function NodeInspector() {
             }}
             style={{ width: '100%', marginTop: 4 }}
           />
-          <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.6 }}>
-            这是一个自由输入，可到「关系结构」标签页点「写关系」把它变成推导量。
-          </div>
         </>
       ) : null}
 

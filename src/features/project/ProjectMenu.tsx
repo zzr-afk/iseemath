@@ -83,6 +83,10 @@ export default function ProjectMenu() {
       },
     },
     {
+      key: 'view-example',
+      label: <a href="?demo=siege" target="_blank" rel="noopener noreferrer">查看推塔分析案例 ↗</a>,
+    },
+    {
       key: 'siege',
       label: '推塔决策 · 参数扫描示例',
       onClick: async () => {

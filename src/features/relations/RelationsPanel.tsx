@@ -594,7 +594,6 @@ export default function RelationsPanel() {
           {formulaCount} 条关系 · {inputCount} 个输入
         </span>
         <span className={styles.spacer} />
-        <span className={styles.hint}>公式写在这里，画布箭头自动生成</span>
         <Button
           size="small"
           icon={<PlusOutlined />}

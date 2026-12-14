@@ -265,7 +265,7 @@ export default function DataListWorkspace() {
               {selected ? selected.label : '选择一个量'}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-              {selected ? `${selected.name} = ${formatNumber(values[selected.id])}` : '左侧点击一个量，查看它的上下游'}
+              {selected ? `${selected.name} = ${formatNumber(values[selected.id])}` : '未选择变量'}
             </div>
           </div>
           <Tag color="blue">上游</Tag>

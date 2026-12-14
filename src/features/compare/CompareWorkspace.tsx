@@ -66,13 +66,13 @@ export default function CompareWorkspace({project}: {project: Project}) {
   }
   return <div className={styles.root}>
     <div className={styles.heading}>
-      <div><h2>参数扫描</h2><p>每次改变一个输入，比较各项输出与当前项目的差值。扫描不会修改原值。</p></div>
+      <h2>参数扫描</h2>
       <Button onClick={async () => {
         try { await importProjectFromText((await import('../../../projects/siege.numlab.json?raw')).default); }
         catch (e) { message.error(String(e)); }
       }}>从推塔示例新建</Button>
     </div>
-    {!inputs.length || !formulas.length ? <Alert type="info" message="需要至少一个常量和一个公式。可以从推塔示例开始，或回到画布添加变量。"/> :
+    {!inputs.length || !formulas.length ? <Alert type="info" message="缺少输入常量或输出公式"/> :
     <>
       <div className={styles.options}>
         <label>扫描输入<Select showSearch filterOption={findOption} options={choices(inputs)} value={input} onChange={setInput}/></label>
@@ -82,7 +82,6 @@ export default function CompareWorkspace({project}: {project: Project}) {
         <label>输出公式（最多 6 个）<Select mode="multiple" showSearch maxCount={6} filterOption={findOption}
           options={choices(formulas)} value={outputs} onChange={setOutputs}/></label>
       </div>
-      {siege && <p>让路和原地攻击各走两回合。多拆塔血为正表示让路更快，多保生命为正表示让路更安全。试着比较前兵生命 8 和 9。</p>}
       {!active && <p>计算中…</p>}
       {active?.error && <Alert type="warning" showIcon message={active.error}/>}
       {result && chart && <>
@@ -92,7 +91,7 @@ export default function CompareWorkspace({project}: {project: Project}) {
         </div>
         <ChartPanel result={chart} chartType="line" exportName={'参数扫描-'+inputName}/>
         <div className={styles.heading}>
-          <p>横轴为{inputName}，共 {result.rows.length} 个样本。括号中为相对基准的差值。</p>
+          <p>{inputName}　·　样本数 {result.rows.length}</p>
           <div className={styles.stats}>
             <Button onClick={()=>setOnlyChanges(!onlyChanges)}>{onlyChanges ? '显示全部' : '仅看过零点'} · {changes.length}</Button>
             <Button type="primary" onClick={download}>导出 CSV</Button>
@@ -103,9 +102,9 @@ export default function CompareWorkspace({project}: {project: Project}) {
           locale={{emptyText:'当前区间没有符号变化'}}
           columns={[
             {title: inputName, dataIndex:'x',render:(value:number)=>formatNumber(value)},
-            ...names.map((title,j) => ({title,key:outputs[j],render:(_:unknown,row:Sample)=>
+            ...names.map((title,j) => ({title: title + '（Δ 基准）',key:outputs[j],render:(_:unknown,row:Sample)=>
               <span>{formatNumber(row.values[j])}　<small>({signed(row.values[j]!-result.base.values[j]!)})</small></span>})),
-            {title:'从上一采样点到此处发生符号变化', render:(_,row) => row.crossings.map(j =>
+            {title:'过零区间', render:(_,row) => row.crossings.map(j =>
               <Tag color="gold" key={j}>{names[j]}　{formatNumber(result.rows[result.rows.indexOf(row)-1]?.x)} → {formatNumber(row.x)}</Tag>)},
           ]}/>
       </>}

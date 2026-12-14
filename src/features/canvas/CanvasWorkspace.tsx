@@ -912,9 +912,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
 
       {!hasNodes && (
         <div className={styles.empty}>
-          画布还是空的
-          <br />
-          点左上角「变量」新建数值量，到「关系结构」写公式，画布会自动生成箭头
+          暂无变量
         </div>
       )}
 
@@ -1002,10 +1000,6 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
             </button>
           );
         })}
-      </div>
-
-      <div className={styles.hint}>
-        拖拽移动 · 点依赖箭头跳到「关系结构」 · 拖影响端口建关系 · Delete 删除选中 · Ctrl+Z 撤销
       </div>
 
       <Modal

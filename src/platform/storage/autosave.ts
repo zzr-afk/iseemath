@@ -1,4 +1,5 @@
 import { useUiStore } from '@/stores/uiStore';
+import { LAST_PROJECT_KEY } from '@/app/entry';
 import { nanoid } from 'nanoid';
 import { useProjectStore } from '@/stores/projectStore';
 import { createEmptyViewState, useViewStore } from '@/stores/viewStore';
@@ -28,7 +29,6 @@ import {
   releaseLease,
 } from './tabLease';
 
-const LAST_PROJECT_KEY = 'iseemath:lastProjectId';
 const CHANNEL_NAME = 'iseemath:doc';
 const SAVE_DEBOUNCE_MS = 500;
 
