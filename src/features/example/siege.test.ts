@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
 import { siegeModel, siegeScan } from './siege';
-import { LAST_PROJECT_KEY, showExampleOnEntry } from '@/app/entry';
+import { LAST_PROJECT_KEY, exampleOnEntry } from '@/app/entry';
 
 it('opens the editor on first visit and keeps existing project selection', () => {
   localStorage.removeItem(LAST_PROJECT_KEY);
-  expect(showExampleOnEntry('')).toBe(false);
-  expect(showExampleOnEntry('?workspace')).toBe(false);
+  expect(exampleOnEntry('')).toBeUndefined();
+  expect(exampleOnEntry('?workspace')).toBeUndefined();
   localStorage.setItem(LAST_PROJECT_KEY, 'existing');
   try {
-    expect(showExampleOnEntry('')).toBe(false);
-    expect(showExampleOnEntry('?demo=siege')).toBe(true);
+    expect(exampleOnEntry('')).toBeUndefined();
+    expect(exampleOnEntry('?demo=siege')?.tab).toBe('compare');
     expect(localStorage.getItem(LAST_PROJECT_KEY)).toBe('existing');
   } finally { localStorage.removeItem(LAST_PROJECT_KEY); }
 });

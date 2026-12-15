@@ -1,0 +1,262 @@
+{
+  "project": {
+    "scanPreset": {
+      "input": "var_天火伤害",
+      "outputs": [
+        "var_正面建筑净差",
+        "var_进圈建筑净差",
+        "var_兼顾建筑净差"
+      ],
+      "from": 24,
+      "to": 60,
+      "step": 1
+    },
+    "schemaVersion": 1,
+    "id": "dawn_skyfire_41402",
+    "name": "天火与建筑净差",
+    "nodes": {
+      "var_天火伤害": {
+        "id": "var_天火伤害",
+        "name": "天火伤害",
+        "label": "天火伤害",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 45
+      },
+      "var_正面受击建筑": {
+        "id": "var_正面受击建筑",
+        "name": "正面受击建筑",
+        "label": "正面受击建筑",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 0,
+          "y": 109
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 0
+      },
+      "var_正面中路差": {
+        "id": "var_正面中路差",
+        "name": "正面中路差",
+        "label": "正面中路差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 270,
+          "y": 110
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 45
+      },
+      "var_正面天火差": {
+        "id": "var_正面天火差",
+        "name": "正面天火差",
+        "label": "正面天火差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 270,
+          "y": 0
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "unit": "点",
+        "formula": "sign(正面受击建筑) * min(max(0, 天火伤害), abs(正面受击建筑))"
+      },
+      "var_正面建筑净差": {
+        "id": "var_正面建筑净差",
+        "name": "正面建筑净差",
+        "label": "正面建筑净差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 540,
+          "y": 55
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "unit": "点",
+        "formula": "正面中路差 + 正面天火差"
+      },
+      "var_进圈受击建筑": {
+        "id": "var_进圈受击建筑",
+        "name": "进圈受击建筑",
+        "label": "进圈受击建筑",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 0,
+          "y": 341
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 51
+      },
+      "var_进圈中路差": {
+        "id": "var_进圈中路差",
+        "name": "进圈中路差",
+        "label": "进圈中路差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 270,
+          "y": 342
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 0
+      },
+      "var_进圈天火差": {
+        "id": "var_进圈天火差",
+        "name": "进圈天火差",
+        "label": "进圈天火差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 270,
+          "y": 232
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "unit": "点",
+        "formula": "sign(进圈受击建筑) * min(max(0, 天火伤害), abs(进圈受击建筑))"
+      },
+      "var_进圈建筑净差": {
+        "id": "var_进圈建筑净差",
+        "name": "进圈建筑净差",
+        "label": "进圈建筑净差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 540,
+          "y": 287
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "unit": "点",
+        "formula": "进圈中路差 + 进圈天火差"
+      },
+      "var_兼顾受击建筑": {
+        "id": "var_兼顾受击建筑",
+        "name": "兼顾受击建筑",
+        "label": "兼顾受击建筑",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 0,
+          "y": 573
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 21
+      },
+      "var_兼顾中路差": {
+        "id": "var_兼顾中路差",
+        "name": "兼顾中路差",
+        "label": "兼顾中路差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 270,
+          "y": 574
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 30
+      },
+      "var_兼顾天火差": {
+        "id": "var_兼顾天火差",
+        "name": "兼顾天火差",
+        "label": "兼顾天火差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 270,
+          "y": 464
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "unit": "点",
+        "formula": "sign(兼顾受击建筑) * min(max(0, 天火伤害), abs(兼顾受击建筑))"
+      },
+      "var_兼顾建筑净差": {
+        "id": "var_兼顾建筑净差",
+        "name": "兼顾建筑净差",
+        "label": "兼顾建筑净差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 540,
+          "y": 519
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "unit": "点",
+        "formula": "兼顾中路差 + 兼顾天火差"
+      }
+    },
+    "datasets": [],
+    "views": [],
+    "comparisons": [],
+    "tombstones": [],
+    "relations": [],
+    "bundles": [],
+    "createdAt": 1797350400000,
+    "updatedAt": 1797350400000
+  }
+}

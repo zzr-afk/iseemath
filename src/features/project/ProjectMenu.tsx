@@ -10,7 +10,8 @@ import {
   openProject,
   reloadCurrentFromStorage,
 } from '@/platform/storage/autosave';
-import { createAttackExample } from '@/core/model/attackExample';
+import { templates } from '@/app/entry';
+import { openTemplate } from './openTemplate';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUiStore } from '@/stores/uiStore';
 import { usePersistenceStore } from '@/stores/persistenceStore';
@@ -69,56 +70,17 @@ export default function ProjectMenu() {
       },
     },
     {
-      key: 'attack-example',
-      label: '从普攻伤害示例新建',
-      onClick: async () => {
-        try {
-          await importProjectFromText(JSON.stringify(createAttackExample(window.innerWidth <= 640)));
-          useUiStore.getState().setActiveTab('canvas');
-        } catch (err) { message.error(String(err)); }
-      },
-    },
-    {
-      key: 'tempo-example',
-      label: '即时制对局节奏 · 模拟观测',
-      onClick: async () => {
-        try {
-          const { createTempoExample } = await import('@/core/research/tempoExample');
-          await importProjectFromText(JSON.stringify(createTempoExample()));
-          useUiStore.getState().setEdgeFilter('all');
-          useUiStore.getState().setActiveTab('canvas');
-        } catch (err) { message.error(String(err)); }
-      },
-    },
-    {
-      key: 'date-template',
-      label: '晨昏之战 · 回合制战棋',
+      key: 'templates',
+      label: '从示例新建',
       disabled: status === 'loading' || status === 'conflict',
-      onClick: async () => {
-        try {
-          const template = await import('../../../projects/date_晨昏之战_v6.numlab.json?raw');
-          await importProjectFromText(template.default);
-          useUiStore.getState().setActiveTab("canvas");
-          message.success('已新建晨昏之战模型，按回合和行动点推演');
-        } catch (error) {
-          message.error(error instanceof Error ? error.message : String(error));
-        }
-      },
-    },
-    {
-      key: 'view-example',
-      label: <a href="?demo=siege" target="_blank" rel="noopener noreferrer">查看推塔分析案例 ↗</a>,
-    },
-    {
-      key: 'siege',
-      label: '推塔决策 · 参数扫描示例',
-      onClick: async () => {
-        try {
-          const template = await import('../../../projects/siege.numlab.json?raw');
-          await importProjectFromText(template.default);
-          useUiStore.getState().setActiveTab('compare');
-        } catch (err) { message.error(String(err)); }
-      },
+      children: templates.map(template => ({
+        key: 'template-' + template.id,
+        label: template.label,
+        onClick: async () => {
+          try { await openTemplate(template); }
+          catch (error) { message.error(error instanceof Error ? error.message : String(error)); }
+        },
+      })),
     },
     { key: 'open', label: '打开项目…', onClick: openPicker },
     {

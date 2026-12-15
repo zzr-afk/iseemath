@@ -1,0 +1,208 @@
+{
+  "project": {
+    "scanPreset": {
+      "input": "var_回位消耗",
+      "outputs": [
+        "var_原地实伤",
+        "var_回位后实伤",
+        "var_站位实伤差"
+      ],
+      "from": 0,
+      "to": 6,
+      "step": 1
+    },
+    "schemaVersion": 1,
+    "id": "position_41016",
+    "name": "站位与行动点",
+    "nodes": {
+      "var_行动点": {
+        "id": "var_行动点",
+        "name": "行动点",
+        "label": "行动点",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "AP",
+        "value": 6
+      },
+      "var_普攻消耗": {
+        "id": "var_普攻消耗",
+        "name": "普攻消耗",
+        "label": "普攻消耗",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 0,
+          "y": 132
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "AP",
+        "value": 2
+      },
+      "var_回位消耗": {
+        "id": "var_回位消耗",
+        "name": "回位消耗",
+        "label": "回位消耗",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 0,
+          "y": 264
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "AP",
+        "value": 1
+      },
+      "var_原地次数": {
+        "id": "var_原地次数",
+        "name": "原地次数",
+        "label": "原地次数",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 280,
+          "y": 20
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "unit": "次",
+        "formula": "floor(行动点 / 普攻消耗)"
+      },
+      "var_回位后次数": {
+        "id": "var_回位后次数",
+        "name": "回位后次数",
+        "label": "回位后次数",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 280,
+          "y": 206
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "unit": "次",
+        "formula": "floor(max(0, 行动点 - 回位消耗) / 普攻消耗)"
+      },
+      "var_单击伤害": {
+        "id": "var_单击伤害",
+        "name": "单击伤害",
+        "label": "单击伤害",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 280,
+          "y": 352
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 2
+      },
+      "var_目标余血": {
+        "id": "var_目标余血",
+        "name": "目标余血",
+        "label": "目标余血",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 280,
+          "y": 484
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "unit": "点",
+        "value": 9
+      },
+      "var_原地实伤": {
+        "id": "var_原地实伤",
+        "name": "原地实伤",
+        "label": "原地实伤",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 560,
+          "y": 55
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "unit": "点",
+        "formula": "min(目标余血, 原地次数 * 单击伤害)"
+      },
+      "var_回位后实伤": {
+        "id": "var_回位后实伤",
+        "name": "回位后实伤",
+        "label": "回位后实伤",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 560,
+          "y": 278
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "unit": "点",
+        "formula": "min(目标余血, 回位后次数 * 单击伤害)"
+      },
+      "var_站位实伤差": {
+        "id": "var_站位实伤差",
+        "name": "站位实伤差",
+        "label": "站位实伤差",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 840,
+          "y": 166
+        },
+        "createdAt": 1797350400000,
+        "updatedAt": 1797350400000,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "unit": "点",
+        "formula": "原地实伤 - 回位后实伤"
+      }
+    },
+    "datasets": [],
+    "views": [],
+    "comparisons": [],
+    "tombstones": [],
+    "relations": [],
+    "bundles": [],
+    "createdAt": 1797350400000,
+    "updatedAt": 1797350400000
+  }
+}
