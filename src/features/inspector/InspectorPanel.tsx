@@ -311,7 +311,7 @@ function BatchInspector() {
         <Input
           size="small"
           value={unit}
-          placeholder="如：点 / % / 秒"
+          placeholder="填写该量使用的单位"
           disabled={variableIds.length === 0}
           onChange={(event) => setUnit(event.target.value)}
         />
@@ -705,7 +705,7 @@ function NodeInspector() {
               const unit = event.target.value;
               runCommand('修改单位', (draft) => updateNode(draft, node.id, { unit }));
             }}
-            placeholder="如：点 / % / 秒"
+            placeholder="填写该量使用的单位"
             style={{ marginTop: 4 }}
           />
         </>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { evaluateProject } from '@/core/eval/projectEval';
+import { createTempoExample, hasTempoSample } from '@/core/research/tempoExample';
 import { useViewStore } from '@/stores/viewStore';
 import { validateProject } from './invariants';
 import { parseProject } from './projectSchema';
@@ -11,6 +12,17 @@ function model() {
 }
 
 describe('晨昏之战', () => {
+  it('按回合、行动点和攻击次数推演，隔离即时制示例数据', () => {
+    const project = model();
+    expect(hasTempoSample(project)).toBe(false);
+    expect(hasTempoSample(createTempoExample())).toBe(true);
+    expect(project.nodes.var_复活回合).toMatchObject({unit: '回合'});
+    expect(project.nodes.var_剩余行动点).toMatchObject({unit: 'AP'});
+    expect(project.nodes.var_同类击杀所需攻击).toMatchObject({unit: '次'});
+    expect(Object.values(project.nodes).some(n => n.kind === 'variable' &&
+      /秒|分钟|DPS/.test([n.name, n.unit, n.formula].join(' ')))).toBe(false);
+  });
+
   it('校验默认值和旋转坐标', () => {
     const project = model();
     expect(validateProject(project)).toEqual([]);

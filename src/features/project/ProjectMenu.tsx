@@ -80,7 +80,7 @@ export default function ProjectMenu() {
     },
     {
       key: 'tempo-example',
-      label: '从对局节奏示例新建 · 模拟观测',
+      label: '即时制对局节奏 · 模拟观测',
       onClick: async () => {
         try {
           const { createTempoExample } = await import('@/core/research/tempoExample');
@@ -92,14 +92,14 @@ export default function ProjectMenu() {
     },
     {
       key: 'date-template',
-      label: '从晨昏之战模板新建',
+      label: '晨昏之战 · 回合制战棋',
       disabled: status === 'loading' || status === 'conflict',
       onClick: async () => {
         try {
           const template = await import('../../../projects/date_晨昏之战_v6.numlab.json?raw');
           await importProjectFromText(template.default);
           useUiStore.getState().setActiveTab("canvas");
-          message.success('已新建晨昏之战模型，展开分组可调整参数');
+          message.success('已新建晨昏之战模型，按回合和行动点推演');
         } catch (error) {
           message.error(error instanceof Error ? error.message : String(error));
         }

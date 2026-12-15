@@ -5,7 +5,7 @@ import { deleteInfluence } from '@/core/model/commands';
 import type { DatasetColumn, Project, Relation, RelationEvidence, VariableNode } from '@/core/model/types';
 import { compareEvidence, evidenceFrom, type PairColumns, type SampleStats } from '@/core/research/association';
 import { pairedObservation, requiresRefresh, saveAssociation, type Stage } from '@/core/research/record';
-import { TEMPO_ID, tempoOrigin, tempoPair, tempoTable } from '@/core/research/tempoExample';
+import { TEMPO_ID, hasTempoSample, tempoOrigin, tempoPair, tempoTable } from '@/core/research/tempoExample';
 import { useProjectStore } from '@/stores/projectStore';
 import { useUiStore } from '@/stores/uiStore';
 import { useStudy } from './useStudy';
@@ -88,13 +88,14 @@ function StudyEditor({ project, relation }: { project: Project; relation?: Relat
   const runCommand = useProjectStore(s => s.runCommand);
   const original = relation?.evidence;
   const available = project.datasets.find(d => !d.dataUnavailable && d.blobKey && numericColumns(d.columns).length >= 2);
-  const [datasetId, setDatasetId] = useState(original?.datasetId ?? available?.id ?? TEMPO_ID);
-  const demo = datasetId === TEMPO_ID;
+  const hasDemo = hasTempoSample(project);
+  const [datasetId, setDatasetId] = useState(original?.datasetId ?? available?.id ?? (hasDemo ? TEMPO_ID : ''));
+  const demo = hasDemo && datasetId === TEMPO_ID;
   const dataset = demo ? undefined : project.datasets.find(d => d.id === datasetId);
   const [columns, setColumns] = useState<PairColumns>(() => original
     ? { xColumnId: original.xColumnId, yColumnId: original.yColumnId, divisorColumnId: original.divisorColumnId }
     : demo ? tempoPair : defaultPair(dataset?.columns ?? []));
-  const [stage, setStage] = useState<Stage>(relation ? relation.stage ?? 'hypothesis' : 'fit');
+  const [stage, setStage] = useState<Stage>(relation ? relation.stage ?? 'hypothesis' : datasetId ? 'fit' : 'hypothesis');
   const [source, setSource] = useState(relation?.source ?? '');
   const [target, setTarget] = useState(relation?.target ?? '');
   const [label, setLabel] = useState(relation?.label ?? '');
@@ -111,9 +112,9 @@ function StudyEditor({ project, relation }: { project: Project; relation?: Relat
   const field = (id: string) => fields.find(c => c.id === id)?.name ?? '字段已缺失';
   const xLabel = field(columns.xColumnId) + (columns.divisorColumnId ? ' / ' + field(columns.divisorColumnId) : '');
   const yLabel = field(columns.yColumnId);
-  const question = useMemo(() => hypothesis ? null : {
+  const question = useMemo(() => hypothesis || !datasetId ? null : {
     columns, builtin: demo ? tempoTable : undefined, meta: dataset,
-  }, [hypothesis, dataset, demo, columns]);
+  }, [hypothesis, datasetId, dataset, demo, columns]);
   const { stats, error } = useStudy(question);
   const sample = stats?.fit && origin && {
     evidence: evidenceFrom(origin, columns, { xLabel, yLabel }, stats),
@@ -208,7 +209,7 @@ function StudyEditor({ project, relation }: { project: Project; relation?: Relat
 
   const sourceOptions = [
     ...project.datasets.map(d => ({ value: d.id, label: d.name + (d.dataUnavailable ? ' · 缺少源文件' : '') })),
-    { value: TEMPO_ID, label: tempoOrigin.datasetName },
+    ...(hasDemo ? [{ value: TEMPO_ID, label: tempoOrigin.datasetName }] : []),
   ];
   return <div className={styles.grid}>
     <section className={styles.study}>
@@ -216,7 +217,7 @@ function StudyEditor({ project, relation }: { project: Project; relation?: Relat
         <Segmented<Stage> aria-label="关联阶段"
           options={(['hypothesis', 'correlation', 'fit'] as const).map(value => ({value,label:stages[value]}))}
           value={stage} onChange={value => { setConfirm(false); setStage(value); }}/>
-        {!hypothesis && <Button type="link" size="small" onClick={() => changeDataset(TEMPO_ID)}>试用模拟数据</Button>}
+        {hasDemo && !hypothesis && !demo && <Button type="link" size="small" onClick={() => changeDataset(TEMPO_ID)}>使用本示例的模拟数据</Button>}
       </div>
       {hypothesis ? <div className={styles.hypothesis}>
         <div className={styles.sketch}>
@@ -227,6 +228,11 @@ function StudyEditor({ project, relation }: { project: Project; relation?: Relat
         <h3>记录一个可检验的假设</h3>
         <p>选择两个量，说明可能存在的关联和验证条件。假设不参与数值计算。</p>
         <p>获得逐行配对的数据后，在这里切换到「统计关联」或「线性拟合」。</p>
+        {!datasetId && <p>当前项目暂无可配对的数值列。可以先保存假设，再导入本项目的日志。</p>}
+      </div> : !datasetId ? <div className={styles.hypothesis}>
+        <h3>需要当前项目的样本</h3>
+        <p>请导入含至少两列数值的 CSV 或 JSONL，每行对应同一对象和同一观察范围。保存到项目后再选择 X 和 Y。</p>
+        <Button type="primary" onClick={() => useUiStore.getState().setActiveTab('logs')}>导入日志</Button>
       </div> : <>
         <div className={styles.fields}>
           <label>数据集<Select {...search} aria-label="研究数据集" options={sourceOptions}
@@ -239,7 +245,7 @@ function StudyEditor({ project, relation }: { project: Project; relation?: Relat
             value={columns.yColumnId || undefined} onChange={(yColumnId: string) => changeFields({ yColumnId })}/></label>
         </div>
         <div className={styles.row}>
-          <small>{demo ? '内置模拟样本，非真实对局。两个量都可能随时间变化。' : '使用数据集全部记录，按同行数值配对。'}</small>
+          <small>{demo ? '即时制示例的模拟数据。两个量都可能随对局时间变化。' : '使用数据集全部记录，按同行数值配对。'}</small>
           <Button size="small" type="link" onClick={() => useUiStore.getState().setActiveTab('logs')}>导入日志</Button>
         </div>
         {columns.divisorColumnId && [columns.xColumnId, columns.divisorColumnId].includes(columns.yColumnId) &&
@@ -257,7 +263,7 @@ function StudyEditor({ project, relation }: { project: Project; relation?: Relat
       <div className={styles.mapping}>{mapping('x')}{mapping('y')}</div>
       {!hypothesis && <small>新观测量取有效配对均值。映射已有设计量仅记录对应关系，不修改其公式或数值。</small>}
       <div className={styles.named}>
-        <label>关联名称<Input value={label} placeholder="例如 节奏与输出" maxLength={256} onChange={e => setLabel(e.target.value)}/></label>
+        <label>关联名称<Input value={label} placeholder="给这条关联命名" maxLength={256} onChange={e => setLabel(e.target.value)}/></label>
         <label>提出者<Input value={author} placeholder="策划 / AI" maxLength={128} onChange={e => setAuthor(e.target.value)}/></label>
       </div>
       <label>假设与适用条件<Input.TextArea rows={3} maxLength={2048} value={note}

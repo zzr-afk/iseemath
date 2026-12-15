@@ -20,7 +20,7 @@ export const tempoTable = buildColumnarTable([
   ['对局分钟', 'DPS', '有效生命', '团战频率'], ...rows,
 ], { hasHeader: true });
 export const tempoOrigin = {
-  datasetId: TEMPO_ID, datasetName: '模拟 · 对局节奏', datasetHash: computeOutputDigest(tempoTable),
+  datasetId: TEMPO_ID, datasetName: '模拟 · 即时制对局节奏', datasetHash: computeOutputDigest(tempoTable),
 };
 export const tempoPair = {
   xColumnId: tempoTable.columns[1]!.id,
@@ -28,9 +28,15 @@ export const tempoPair = {
   yColumnId: tempoTable.columns[3]!.id,
 };
 
+/** Only models that already reference the tutorial may reuse its synthetic rows. */
+export function hasTempoSample(project: Project) {
+  return project.relations.some(r => r.evidence?.datasetId === TEMPO_ID) ||
+    Object.values(project.nodes).some(n => n.kind === 'variable' && n.observation?.datasetId === TEMPO_ID);
+}
+
 export function createTempoExample(): Project {
-  const project = createEmptyProject('对局节奏 · 模拟样本');
-  project.description = '假想 36 分钟的对局。更改输入只重算显式公式，观测量来自固定模拟数据。';
+  const project = createEmptyProject('即时制对局节奏 · 模拟样本');
+  project.description = '独立的即时制示例，假想 36 分钟的对局。更改输入只重算显式公式，观测量来自固定模拟数据。';
   const add = (name: string, x: number, y: number, expression: string | number, unit: string) => {
     const node = createVariableNode(name, { x, y }, typeof expression === 'number'
       ? { value: expression }
