@@ -3,6 +3,7 @@ import { createEmptyProject } from './factories';
 import type { AnalysisView, DatasetMeta, Project } from './types';
 import { computeSchemaHash } from '../logs/datasetHash';
 import {
+  restoreAnalysisView,
   revalidateAnalysisViews,
   validateAnalysisView,
   viewReferencedColumnIds,
@@ -127,5 +128,24 @@ describe('analysis view validation', () => {
     expect(view.status).toBe('active');
     revalidateAnalysisViews(project, dataset.id);
     expect(view.status).toBe('broken');
+  });
+
+  it('requires manual restoration, a bound source and a matching schema', () => {
+    const project = createEmptyProject();
+    const dataset = makeDataset(project);
+    const view = makeView(dataset);
+    view.status = 'broken';
+    view.brokenReason = 'data-unavailable';
+    project.views.push(view);
+    dataset.blobKey = undefined;
+    expect(() => restoreAnalysisView(project, view.id)).toThrow(/替换数据源/);
+    dataset.blobKey = 'p:new';
+    dataset.columns[1]!.type = 'date';
+    expect(() => restoreAnalysisView(project, view.id)).toThrow(/类型/);
+    expect(view.status).toBe('broken');
+    dataset.columns[1]!.type = 'number';
+    restoreAnalysisView(project, view.id);
+    expect(view.status).toBe('active');
+    expect(view.brokenReason).toBeUndefined();
   });
 });

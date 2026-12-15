@@ -1,23 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Empty, Input, Tag } from 'antd';
+import { Button, Empty, Input, Tag, Segmented } from 'antd';
 import { AimOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import {
   Background,
   Controls,
   MarkerType,
+  Position,
   ReactFlow,
   type Edge,
   type Node,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useProjectStore } from '@/stores/projectStore';
+import { useViewStore } from '@/stores/viewStore';
 import { useRuntimeStore } from '@/stores/runtimeStore';
 import { useUiStore } from '@/stores/uiStore';
 import { buildDependencyGraph } from '@/core/graph/dependency';
 import { formatNumber } from '@/utils/format';
+import { evidenceWarning } from '@/core/model/health';
+import { quantityKind } from '@/features/canvas/CalculationPanel';
 import type { NodeId, VariableNode } from '@/core/model/types';
 
-const DEPTH = 2;
+
 const NODE_W = 210;
 const COL_GAP = 285;
 const ROW_GAP = 118;
@@ -25,10 +29,11 @@ const ROW_GAP = 118;
 function collect(
   start: NodeId,
   graph: Map<NodeId, NodeId[]>,
+  maxDepth: number,
 ): Map<NodeId, number> {
   const seen = new Map<NodeId, number>();
   let frontier = [start];
-  for (let depth = 1; depth <= DEPTH; depth += 1) {
+  for (let depth = 1; depth <= maxDepth; depth += 1) {
     const next: NodeId[] = [];
     for (const id of frontier) {
       for (const linked of graph.get(id) ?? []) {
@@ -49,7 +54,8 @@ export default function DataListWorkspace() {
   const selectNodes = useUiStore((state) => state.selectNodes);
   const setActiveTab = useUiStore((state) => state.setActiveTab);
   const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<NodeId | null>(null);
+  const [depth, setDepth] = useState(2);
+  const [selectedId, setSelectedId] = useState<NodeId | null>(()=>useUiStore.getState().selectedNodeIds[0] ?? null);
   const [listOpen, setListOpen] = useState(true);
 
   const variables = useMemo(
@@ -61,7 +67,7 @@ export default function DataListWorkspace() {
   );
 
   useEffect(() => {
-    if (selectedId && project.nodes[selectedId]) return;
+    if (selectedId && project.nodes[selectedId]?.kind === 'variable') return;
     setSelectedId(variables[0]?.id ?? null);
   }, [project.nodes, selectedId, variables]);
 
@@ -81,11 +87,12 @@ export default function DataListWorkspace() {
 
   const local = useMemo(() => {
     if (!selectedId) return null;
-    const up = collect(selectedId, graph.dependencies);
-    const down = collect(selectedId, children);
+    const up = collect(selectedId, graph.dependencies,depth);
+    const down = collect(selectedId, children,depth);
+    const hidden = project.relations.filter(r => r.source===selectedId || r.target===selectedId);
     for (const id of up.keys()) down.delete(id);
-    return { up, down };
-  }, [children, graph.dependencies, selectedId]);
+    return { up, down, hidden };
+  }, [children, graph.dependencies, selectedId, depth, project.relations]);
 
   const filtered = useMemo(() => {
     const text = query.trim().toLocaleLowerCase();
@@ -111,7 +118,7 @@ export default function DataListWorkspace() {
       label: group.label,
       nodes: filtered.filter((node) => node.parentId === group.id),
     }));
-    const root = filtered.filter((node) => !node.parentId || !project.nodes[node.parentId]);
+    const root = filtered.filter(node => !node.parentId || project.nodes[node.parentId]?.kind !== 'group');
     return [...result.filter((section) => section.nodes.length > 0), { id: 'root', label: '未分组', nodes: root }]
       .filter((section) => section.nodes.length > 0);
   }, [filtered, groups, project.nodes]);
@@ -130,6 +137,12 @@ export default function DataListWorkspace() {
 
     const nodes: Node[] = [];
     const ids = new Set<NodeId>([selectedId, ...local.up.keys(), ...local.down.keys()]);
+    for (const r of local.hidden) {
+      const other = r.source === selectedId ? r.target : r.source;
+      if (ids.has(other) || project.nodes[other]?.kind !== 'variable') continue;
+      ids.add(other);
+      place(other,1);
+    }
     for (const [column, columnIds] of byColumn) {
       columnIds.sort((a, b) => {
         const na = project.nodes[a];
@@ -145,12 +158,14 @@ export default function DataListWorkspace() {
         const border = isCenter ? '#58c4ff' : isUp ? '#7f93a8' : isDown ? '#8b7bff' : '#3a4658';
         nodes.push({
           id,
+          targetPosition: Position.Left, sourcePosition: Position.Right,
           position: {
             x: 360 + column * COL_GAP,
             y: (index - (columnIds.length - 1) / 2) * ROW_GAP,
           },
           data: {
-            label: `${node.label}\n${node.name} = ${formatNumber(values[id])}`,
+            label: quantityKind(node) + ' · ' +
+              node.label + '\n' + (errors[id] ?? formatNumber(values[id],node.precision)) + (node.unit ?? ''),
           },
           style: {
             width: NODE_W,
@@ -174,16 +189,29 @@ export default function DataListWorkspace() {
       for (const target of deps) {
         if (!ids.has(target)) continue;
         edges.push({
-          id: `${source}->${target}`,
-          source,
-          target,
-          markerEnd: { type: MarkerType.ArrowClosed },
+          id: 'd:' + target + '->' + source,
+          source: target,
+          target: source,
+          markerEnd: { type: MarkerType.ArrowClosed, color:'#58c4ff' },
           style: { stroke: '#58c4ff', strokeWidth: 1.5 },
         });
       }
     }
+    for (const r of local.hidden) {
+      const other = r.source === selectedId ? r.target : r.source;
+      if (!ids.has(other)) continue;
+      const left = local.up.has(other);
+      const stale = r.evidence && evidenceWarning(project, r.evidence);
+      const color = stale ? '#ffc978' : r.evidence ? '#be9bff' : '#9faac0';
+      edges.push({
+        id:'i:' + r.id,source:left ? other : selectedId,target:left ? selectedId : other,
+        label:stale ? '待复核' : r.stage === 'fit' ? '拟合' : r.stage === 'correlation' ? '相关' : '假设',
+        style:{stroke:color,strokeWidth:2,strokeDasharray:r.stage === 'fit' && !stale ? '' : '4 4'},
+        labelStyle:{fill:color},labelBgStyle:{fill:'#151327'}
+      });
+    }
     return { nodes, edges };
-  }, [graph.dependencies, local, project.nodes, selected, selectedId, values]);
+  }, [graph.dependencies, local, project.nodes, selected, selectedId, values, errors]);
 
   function choose(id: NodeId) {
     setSelectedId(id);
@@ -192,12 +220,21 @@ export default function DataListWorkspace() {
 
   function locateInCanvas() {
     if (!selectedId) return;
+    const view = useViewStore.getState();
+    let group = project.nodes[selectedId]?.parentId;
+    const seen = new Set<string>();
+    while (group && !seen.has(group)) {
+      seen.add(group);
+      if (view.viewState.groupCollapsed[group]) view.toggleGroup(group);
+      group = project.nodes[group]?.parentId;
+    }
+    for (const b of project.bundles) if (b.memberIds.includes(selectedId)) view.setBundleCollapsed(b.id,false);
     selectNodes([selectedId]);
     setActiveTab('canvas');
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: listOpen ? '230px minmax(0,1fr)' : 'minmax(0,1fr)', gap: 14, width: '100%', maxWidth: 1180, margin: '0 auto', height: 'calc(100vh - 260px)', minHeight: 520, maxHeight: 760 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: listOpen ? 'min(32%,230px) minmax(0,1fr)' : 'minmax(0,1fr)', gap: 14, width: '100%', maxWidth: 1180, margin: '0 auto', height: 'calc(100vh - 260px)', minHeight: 520, maxHeight: 760 }}>
       {listOpen && (
       <section style={{ border: '1px solid var(--border-subtle)', borderRadius: 12, background: 'var(--bg-panel)', overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <div style={{ padding: 10, borderBottom: '1px solid var(--border-subtle)', display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -259,7 +296,7 @@ export default function DataListWorkspace() {
       )}
 
       <section style={{ border: '1px solid var(--border-subtle)', borderRadius: 12, background: 'var(--bg-panel)', overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <div style={{ padding: '11px 14px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ padding: '11px 14px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {selected ? selected.label : '选择一个量'}
@@ -268,6 +305,8 @@ export default function DataListWorkspace() {
               {selected ? `${selected.name} = ${formatNumber(values[selected.id])}` : '未选择变量'}
             </div>
           </div>
+          <Segmented size="small" options={[1,2,3,5].map(value=>({value,label:value+' 层'}))}
+            value={depth} onChange={value=>setDepth(Number(value))} />
           <Tag color="blue">上游</Tag>
           <Tag color="purple">下游</Tag>
           {!listOpen && (
@@ -277,12 +316,14 @@ export default function DataListWorkspace() {
             在画布中定位
           </Button>
         </div>
+        {selected?.kind === 'variable' && selected.formula &&
+          <div style={{padding:'8px 14px',overflowWrap:'anywhere',maxHeight:90,overflow:'auto'}}><code>{selected.formula}</code></div>}
         <div style={{ flex: 1, minHeight: 0 }}>
           {flow.nodes.length === 0 ? (
             <Empty style={{ marginTop: 90 }} description="选择一个量" />
           ) : (
             <ReactFlow
-              key={selectedId}
+              key={selectedId + ':' + depth}
               nodes={flow.nodes}
               edges={flow.edges}
               fitView
@@ -291,6 +332,8 @@ export default function DataListWorkspace() {
               nodesConnectable={false}
               elementsSelectable
               onNodeClick={(_, node) => choose(node.id)}
+              onEdgeClick={(_,edge)=>edge.id.startsWith('i:') ? useUiStore.getState().focusResearch(edge.id.slice(2))
+                : useUiStore.getState().focusRelation(edge.target)}
             >
               <Background gap={20} />
               <Controls showInteractive={false} />

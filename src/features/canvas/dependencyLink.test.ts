@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { appendDependencyFormula } from './dependencyLink';
 
 describe('appendDependencyFormula', () => {
+  it('applies to both branches and preserves the order of operations', () => {
+    expect(appendDependencyFormula('X > 0 ? 10 : 0','Y')).toBe('(X > 0 ? 10 : 0) + Y');
+    expect(appendDependencyFormula('let t = X; t - 2','Y','*')).toBe('let t = X; (t - 2) * Y');
+  });
   it('uses the source as the whole formula when empty', () => {
     expect(appendDependencyFormula('', '攻击力')).toBe('攻击力');
     expect(appendDependencyFormula(undefined, '攻击力')).toBe('攻击力');

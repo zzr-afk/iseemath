@@ -20,7 +20,16 @@ export interface AggregateColumn {
   type: 'number' | 'string' | 'date';
 }
 
+export interface MetricSamples {
+  total: number;
+  valid: number;
+  empty: number;
+  bad: number;
+}
+
 export interface AggregateResult {
+  /** Aligned to output rows and metrics (group keys excluded). */
+  sampleCounts?: (MetricSamples | null)[][];
   columns: AggregateColumn[];
   rows: (string | number | null)[][];
   totalRows: number;
@@ -163,11 +172,12 @@ interface MetricSpec {
   collectValues: boolean;
 }
 
-type NumericSpecVector = { values: Float64Array; valid: Uint8Array };
+type NumericSpecVector = { values: Float64Array; valid: Uint8Array; bad?: Uint8Array };
 
 interface MetricAccumulator {
   sum: number;
   count: number;
+  bad: number;
   min: number;
   max: number;
   values: number[] | null;
@@ -183,6 +193,7 @@ function createAccumulator(collectValues: boolean): MetricAccumulator {
   return {
     sum: 0,
     count: 0,
+    bad: 0,
     min: Number.POSITIVE_INFINITY,
     max: Number.NEGATIVE_INFINITY,
     values: collectValues ? [] : null,
@@ -270,7 +281,7 @@ export function aggregateTable(table: ColumnarTable, options: AggregateOptions):
     const vector = index === undefined ? undefined : table.vectors[index];
     const numeric =
       vector && (vector.type === 'number' || vector.type === 'date')
-        ? { values: vector.values, valid: vector.valid }
+        ? { values: vector.values, valid: vector.valid, bad: vector.bad }
         : null;
     const collectValues =
       metric.op === 'median' || metric.op === 'p90' || metric.op === 'p95';
@@ -346,7 +357,10 @@ export function aggregateTable(table: ColumnarTable, options: AggregateOptions):
         continue;
       }
       const vector = spec.vector;
-      if (!vector || vector.valid[rowIndex] !== 1) continue;
+      if (!vector || vector.valid[rowIndex] !== 1) {
+        if (vector?.bad?.[rowIndex]) accumulator.bad++;
+        continue;
+      }
       const value = vector.values[rowIndex]!;
       accumulator.sum += value;
       accumulator.count += 1;
@@ -397,7 +411,16 @@ export function aggregateTable(table: ColumnarTable, options: AggregateOptions):
     }),
   ]);
 
-  return { columns, rows, totalRows: table.rowCount, filteredRows, truncated };
+  const sampleCounts = sortedGroups.map(group => group.metrics.map((metric, index) => {
+    if (!specs[index]?.vector) return null;
+    return {
+      total: group.rowCount,
+      valid: metric.count,
+      empty: group.rowCount - metric.count - metric.bad,
+      bad: metric.bad,
+    };
+  }));
+  return { columns, rows, sampleCounts, totalRows: table.rowCount, filteredRows, truncated };
 }
 
 function bucketLabel(unit: TimeBucketUnit): string {

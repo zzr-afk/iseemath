@@ -8,9 +8,9 @@
 }
 
 .page {
-  width: min(1440px, 100%);
+  width: min(1860px, 100%);
   margin: 0 auto;
-  padding: 20px 24px 40px;
+  padding: 10px 20px 24px;
 }
 
 /* —— 顶栏 —— */
@@ -20,7 +20,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  padding: 6px 0 16px;
+  padding: 6px 0 10px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -41,8 +41,8 @@
   background: linear-gradient(135deg, rgba(88, 196, 255, 0.22), rgba(123, 140, 255, 0.18));
   border: 1px solid rgba(88, 196, 255, 0.35);
   color: #bfe8ff;
-  font-weight: 800;
-  font-size: 12px;
+  font-weight: 650;
+  font-size: 22px;
   letter-spacing: 0.1em;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -138,7 +138,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 14px 0 18px;
+  padding: 10px 0 12px;
 }
 
 .tab {
@@ -212,7 +212,7 @@
     var(--bg-panel);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
-  padding: 18px 18px 16px;
+  padding: 14px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
   min-width: 0;
 }
@@ -277,14 +277,25 @@
   max-width: 760px;
 }
 
+.modelGrid {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(270px,23vw,338px);
+  gap:14px;
+  --stage-height:clamp(530px,calc(100svh - 230px),990px);
+}
 .canvasStage {
   position: relative;
-  height: clamp(420px, 58vh, 760px);
+  height:var(--stage-height);
   border-radius: 12px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   overflow: hidden;
   background: var(--bg-canvas);
 }
+.modelSidebar { min-width:0; max-height:var(--stage-height); overflow:auto; border-radius:12px; border:1px solid var(--border-strong); background:#0e1721; }
+.modelSidebar details { border-top:1px solid var(--border-subtle); }
+.modelSidebar summary { color:var(--text-secondary); cursor:pointer; padding:12px 16px; font-weight:500; }
+.modelSidebar summary:hover { background:var(--accent-soft); }
+@media(max-width:980px){ .modelGrid { grid-template-columns:minmax(0,1fr) } .modelSidebar{max-height:none} }
 
 .fillBody {
   height: clamp(420px, 58vh, 720px);
@@ -429,6 +440,6 @@
   .tab { padding:7px 6px; flex-shrink:0; font-size:12px; }
   .tab>span, .panelActions>.badge { display:none; }
   .panel { padding:8px; border-radius:12px; }
-  .panelHead { align-items:center; gap:6px; margin-bottom:8px; }
+  .panelHead { align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
   .canvasStage { height:clamp(465px, 63svh, 590px); }
 }

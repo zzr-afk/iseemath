@@ -7,6 +7,8 @@ export interface NumericVector {
   values: Float64Array;
   /** 1 = present, 0 = null or bad. */
   valid: Uint8Array;
+  /** Allocated only for columns with malformed numbers or dates. */
+  bad?: Uint8Array;
   nullCount: number;
   badCount: number;
 }
@@ -21,29 +23,28 @@ export interface TextVector {
 
 export type ColumnVector = NumericVector | TextVector;
 
-/** First `limit` rows of a table, sharing vectors when nothing needs slicing. */
-export function sliceTable(table: ColumnarTable, limit: number): ColumnarTable {
-  const rowCount = Math.min(limit, table.rowCount);
-  if (rowCount === table.rowCount) return table;
+/** Copy a bounded window for preview or worker transfer, with local counts. */
+export function sliceTable(table: ColumnarTable, limit: number, start = 0): ColumnarTable {
+  const end = Math.min(start + limit, table.rowCount);
+  if (start === 0 && end === table.rowCount) return table;
   const vectors: ColumnVector[] = table.vectors.map((vector) => {
-    if (Array.isArray(vector.values)) {
+    const valid = vector.valid.slice(start, end);
+    let missing = 0;
+    for (const flag of valid) if (!flag) missing++;
+    if (vector.type === 'number' || vector.type === 'date') {
+      const bad = vector.bad?.slice(start, end);
+      const badCount = bad?.reduce((count, flag) => count + flag, 0) ?? 0;
       return {
-        type: vector.type as TextVector['type'],
-        values: (vector.values as (string | undefined)[]).slice(0, rowCount),
-        valid: vector.valid.slice(0, rowCount),
-        nullCount: vector.nullCount,
-        badCount: vector.badCount,
+        type: vector.type, values: vector.values.slice(start, end),
+        valid, bad, badCount, nullCount: missing - badCount,
       };
     }
     return {
-      type: vector.type as NumericVector['type'],
-      values: (vector.values as Float64Array).slice(0, rowCount),
-      valid: vector.valid.slice(0, rowCount),
-      nullCount: vector.nullCount,
-      badCount: vector.badCount,
+      type: vector.type, values: vector.values.slice(start, end) as TextVector['values'],
+      valid, badCount: 0, nullCount: missing,
     };
   });
-  return { ...table, vectors, rowCount };
+  return { ...table, vectors, rowCount: Math.max(0, end - start) };
 }
 
 export interface ColumnarTable {
@@ -305,6 +306,7 @@ export function buildColumnarTable(
               });
         if (parsed === null) {
           vector.badCount += 1;
+          (vector.bad ??= new Uint8Array(dataRows.length))[rowIndex] = 1;
         } else {
           vector.values[rowIndex] = parsed;
           vector.valid[rowIndex] = 1;

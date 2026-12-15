@@ -15,7 +15,7 @@ import {
 } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { nanoid } from 'nanoid';
-import { sliceTable, type ColumnarTable } from '@/core/logs/parse';
+import { sliceTable } from '@/core/logs/parse';
 import { evaluateCollectionColumns } from '@/core/eval/batch';
 import {
   analyzeCollectionFields,
@@ -31,10 +31,9 @@ import {
 } from '@/core/model/commands';
 import type { CollectionNode, DatasetMeta, FieldDef, FieldType, Project } from '@/core/model/types';
 import { useProjectStore } from '@/stores/projectStore';
-import { useRuntimeStore } from '@/stores/runtimeStore';
+import ValidationPanel from './ValidationPanel';
 import { useUiStore } from '@/stores/uiStore';
-import { ensureDatasetTable } from '@/features/logs/datasetRuntime';
-import { getCachedTable } from '@/features/logs/tableCache';
+import { useDatasetTable } from '@/features/logs/useDatasetTable';
 import { formatNumber } from '@/utils/format';
 
 const { Text } = Typography;
@@ -142,7 +141,7 @@ function FieldRow({
         borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.06))',
       }}
     >
-      <Space.Compact style={{ width: '100%' }} size="small">
+      <Space.Compact style={{ width: '100%', overflowX: 'auto' }} size="small">
         <Input
           value={name}
           disabled={readOnly}
@@ -249,55 +248,16 @@ export default function CollectionEditor() {
   const dataset = node
     ? project.datasets.find((candidate) => candidate.id === node.datasetId)
     : undefined;
-  const rebuildState = useRuntimeStore((state) =>
-    node ? state.datasetRuntime[node.datasetId]?.rebuildState : undefined,
-  );
-
-  const [table, setTable] = useState<ColumnarTable | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!node || !dataset || dataset.dataUnavailable) {
-      setTable(null);
-      setLoading(false);
-      return;
-    }
-    const cached = getCachedTable(dataset.id, dataset.datasetHash);
-    if (cached) {
-      setTable(cached);
-      setLoadError(undefined);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setLoadError(undefined);
-    void ensureDatasetTable(dataset.id)
-      .then((parsed) => {
-        if (cancelled) return;
-        setTable(parsed);
-        setLoading(false);
-        if (!parsed) setLoadError('数据尚未就绪，请稍候或到日志分析中检查数据源');
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setTable(null);
-        setLoading(false);
-        setLoadError(error instanceof Error ? error.message : String(error));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [node?.id, node?.datasetId, dataset?.id, dataset?.datasetHash, dataset?.dataUnavailable, rebuildState]);
-
+  const revision = useProjectStore(state => state.docRevision);
+  const { table, loading, loadError } = useDatasetTable(dataset);
+  const bindingIssue = node ? collectionBindingIssue(node, dataset) : null;
   const analysis = useMemo(() => (node ? analyzeCollectionFields(node) : undefined), [node]);
   const result = useMemo(
     () =>
-      node && table && !node.dataMissing
+      node && table && !node.dataMissing && !bindingIssue
         ? evaluateCollectionColumns(project, node, sliceTable(table, 50))
         : undefined,
-    [project, node, table],
+    [project, node, table, bindingIssue],
   );
 
   if (!node) {
@@ -314,7 +274,6 @@ export default function CollectionEditor() {
   }
 
   const collection = node;
-  const bindingIssue = collectionBindingIssue(node, dataset);
   const derivedCount = node.fields.filter((field) => field.role === 'derived').length;
   const fieldErrorCount = analysis ? analysis.fieldErrors.size : 0;
   const previewRows = Array.from(
@@ -392,7 +351,8 @@ export default function CollectionEditor() {
   const firstRuntimeError = result
     ? node.fields
         .map((field) => result.fields[field.id]?.firstError)
-        .find((error) => Boolean(error))
+        .filter((error) => !!error)
+        .sort((a, b) => a.row - b.row)[0]
     : undefined;
 
   return (
@@ -411,7 +371,7 @@ export default function CollectionEditor() {
       footer={<Button onClick={() => setEditingCollectionId(null)}>关闭</Button>}
       destroyOnClose
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <Text style={{ fontSize: 12, color: 'var(--text-muted)' }}>绑定数据集</Text>
         <Select
           size="small"
@@ -478,11 +438,14 @@ export default function CollectionEditor() {
           type="warning"
           showIcon
           style={{ marginTop: 10 }}
-          message={`${result.errorRows} 行求值失败`}
+          message={`前 ${result.rowCount} 行预览中，${result.errorRows} 行求值失败`}
           description={`首个错误（第 ${firstRuntimeError.row + 1} 行）：${firstRuntimeError.message}`}
         />
       ) : null}
 
+      {table && !bindingIssue && !node.dataMissing && (
+        <ValidationPanel key={`${node.id}:${revision}`} project={project} node={node} table={table} />
+      )}
       <Divider style={{ margin: '12px 0 4px' }}>字段</Divider>
       {node.fields.length === 0 ? (
         <div style={{ padding: 12, fontSize: 12, color: 'var(--text-muted)' }}>

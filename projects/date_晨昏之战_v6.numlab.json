@@ -8,6 +8,13 @@
     "id": "date_dawn_v6",
     "name": "晨昏之战 · 单路平衡 v6",
     "description": "基于 v5 的独立推演，碎空斩按有效防御加 2、最多加 9 计算。修改不会写回 Unity。",
+    "scanPreset": {
+      "input": "var_逐日者防御",
+      "outputs": ["var_剑气碎空斩原伤", "var_逐日者普攻原伤"],
+      "from": 0,
+      "to": 12,
+      "step": 1
+    },
     "nodes": {
       "grp_map": {
         "id": "grp_map",

@@ -142,3 +142,22 @@ describe('percentile and buckets', () => {
     expect(bucketStart(epoch, 'month', 'Asia/Shanghai')).toBe(Date.UTC(2023, 11, 31, 16));
   });
 });
+
+it('keeps distinct valid, empty and malformed sample counts per sorted group after filtering', () => {
+  const input = buildColumnarTable([
+    ['g', 'v', 'ok'],
+    ['B', '3', '1'], ['A', '10', '1'], ['A', '', '1'], ['B', 'bad', '1'],
+    ['A', '30', '1'], ['A', 'wrong', '1'], ['B', '', '0'],
+  ], { types: { 1: 'number' } });
+  const fieldId = input.columns[1]!.id;
+  const result = aggregateTable(input, {
+    groupBy: [input.columns[0]!.id],
+    filters: [{ fieldId: input.columns[2]!.id, op: 'eq', value: 1 }],
+    metrics: [{id:'c',op:'count',alias:'行数'}, {id:'a',op:'avg',alias:'平均',fieldId},
+      {id:'p',op:'p90',alias:'P90',fieldId}],
+  });
+  expect(result.rows).toEqual([['A', 4, 20, 28], ['B', 2, 3, 3]]);
+  const a = { total: 4, valid: 2, empty: 1, bad: 1 };
+  const b = { total: 2, valid: 1, empty: 0, bad: 1 };
+  expect(result.sampleCounts).toEqual([[null, a, a], [null, b, b]]);
+});

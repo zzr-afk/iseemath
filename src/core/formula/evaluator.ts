@@ -6,6 +6,7 @@ export interface EvalContext {
   getVariable: (name: string) => number | undefined;
   callUser?: (name: string, args: Value[]) => number;
   maxSteps?: number;
+  trace?: (expression: Expr, value: Value) => void;
 }
 
 function expectNumber(value: Value, position: number, what: string): number {
@@ -72,6 +73,12 @@ export function evaluate(expr: Expr, context: EvalContext): Value {
 
   function evaluateNode(node: Expr): Value {
     tick(node.span.start);
+    const result = compute(node);
+    context.trace?.(node, result);
+    return result;
+  }
+
+  function compute(node: Expr): Value {
 
     switch (node.type) {
       case 'number':

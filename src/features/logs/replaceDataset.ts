@@ -62,6 +62,12 @@ export async function replaceDatasetSource(
     };
   }
 
+  const active = useProjectStore.getState();
+  if (active.project.id !== projectId || active.readOnly || useRuntimeStore.getState().replaceState) {
+    // putBlob already registered this unreferenced blob for delayed GC.
+    return { ok: false, error: '项目或写入状态已变化，已取消替换', cancelled: true };
+  }
+
   // From here on the dataset is "replacing": rebuilds for it are refused and the
   // UI shows a banner. Nothing has been written to the document yet.
   runtime.setReplaceState({
@@ -99,7 +105,7 @@ export async function replaceDatasetSource(
         ? await parseInWorker(options)
         : importDataset(options);
   } catch (error) {
-    await abortReplace(datasetId, newBlobKey);
+    await abortReplace(projectId, datasetId, newBlobKey);
     return {
       ok: false,
       error: `解析失败：${error instanceof Error ? error.message : String(error)}`,
@@ -111,12 +117,14 @@ export async function replaceDatasetSource(
     (dataset) => dataset.id === datasetId,
   );
   if (
+    useProjectStore.getState().project.id !== projectId ||
+    useProjectStore.getState().readOnly ||
     !current ||
     current.jobToken !== jobToken ||
     !latest ||
     stableStringify(latest) !== baseMetaHash
   ) {
-    await abortReplace(datasetId, newBlobKey);
+    await abortReplace(projectId, datasetId, newBlobKey);
     return { ok: false, error: '数据集在替换期间发生变化，本次替换已取消', cancelled: true };
   }
 
@@ -142,7 +150,7 @@ export async function replaceDatasetSource(
       { datasetIds: [datasetId], blobKeys: [newBlobKey] },
     );
   } catch (error) {
-    await abortReplace(datasetId, newBlobKey);
+    await abortReplace(projectId, datasetId, newBlobKey);
     return {
       ok: false,
       error: `无法提交替换：${error instanceof Error ? error.message : String(error)}`,
@@ -151,7 +159,7 @@ export async function replaceDatasetSource(
 
   // The document references the new blob now; drop the write-time registration.
   void clearBlobGc(newBlobKey).catch(() => undefined);
-  cacheTable(datasetId, nextMeta.datasetHash, result.table);
+  cacheTable(projectId, nextMeta, result.table);
   // The old file is only referenced by undo history now; the 24h grace makes
   // undoing the replacement safe.
   if (meta.blobKey && meta.blobKey !== newBlobKey) {
@@ -173,11 +181,11 @@ export async function replaceDatasetSource(
   return { ok: true, table: result.table, meta: nextMeta };
 }
 
-async function abortReplace(datasetId: string, newBlobKey: string): Promise<void> {
+async function abortReplace(projectId: string, datasetId: string, newBlobKey: string): Promise<void> {
   const runtime = useRuntimeStore.getState();
+  if (useProjectStore.getState().project.id !== projectId || runtime.replaceState?.newBlobKey !== newBlobKey) return;
   runtime.setReplaceState(undefined);
-  const projectId = useProjectStore.getState().project.id;
-  void enqueueBlobGc(projectId, datasetId, newBlobKey).catch(() => undefined);
+  dropTableCache(datasetId);
 
   // Resume the dataset's original source. If it was never loaded this rebuilds
   // it; if a rebuild was in flight, it was discarded on the replace guard.

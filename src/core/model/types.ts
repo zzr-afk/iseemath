@@ -39,7 +39,21 @@ export interface TableData {
   lookup: 'exact' | 'linear';
 }
 
+export interface Observation {
+  datasetId: string;
+  datasetHash: string;
+  datasetName?: string;
+  columnId: string;
+  divisorColumnId?: string;
+  pairedColumnId?: string;
+  pairedDivisorColumnId?: string;
+  metric: 'avg' | 'median' | 'p90' | 'min' | 'max' | 'sum';
+  validCount: number;
+  totalCount: number;
+}
+
 export interface VariableNode extends NodeBase {
+  observation?: Observation;
   kind: 'variable';
   variableKind: VariableKind;
   role: VariableRole;
@@ -223,7 +237,31 @@ export interface Scenario {
   overrides: Record<NodeId, number>;
 }
 
+export interface RelationEvidence {
+  datasetId: string;
+  datasetHash: string;
+  datasetName: string;
+  xColumnId: string;
+  divisorColumnId?: string;
+  yColumnId: string;
+  xLabel: string;
+  yLabel: string;
+  count: number;
+  total: number;
+  r: number;
+  slope: number;
+  intercept: number;
+  r2: number;
+  minX: number;
+  maxX: number;
+  createdAt: number;
+}
+
 export interface Relation {
+  stage?: 'hypothesis' | 'correlation' | 'fit';
+  author?: string;
+  note?: string;
+  evidence?: RelationEvidence;
   id: string;
   source: NodeId;
   target: NodeId;
@@ -244,7 +282,25 @@ export interface Bundle {
   color?: string;
 }
 
+export interface ReviewRecord {
+  id: string;
+  at: number;
+  source: string;
+  summary: string;
+  changes: {nodeId: string; name: string; field: string; before: string; after: string}[];
+}
+
+export interface ScanPreset {
+  input: string;
+  outputs: string[];
+  from: number;
+  to: number;
+  step: number;
+}
+
 export interface Project {
+  reviewHistory?: ReviewRecord[];
+  scanPreset?: ScanPreset;
   schemaVersion: 1;
   id: string;
   name: string;

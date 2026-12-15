@@ -32,7 +32,6 @@ import VariableNodeView from './nodes/VariableNodeView';
 import GroupNodeView from './nodes/GroupNodeView';
 import BundleNodeView from './nodes/BundleNodeView';
 import { useProjectStore } from '@/stores/projectStore';
-import { useRuntimeStore } from '@/stores/runtimeStore';
 import { useUiStore, type EdgeFilter } from '@/stores/uiStore';
 import { useViewStore } from '@/stores/viewStore';
 import { createCollectionNode, createGroupNode, createVariableNode } from '@/core/model/factories';
@@ -43,7 +42,6 @@ import {
   deleteInfluence,
   moveNodes,
   setNodeParent,
-  updateNode,
 } from '@/core/model/commands';
 import {
   analyzeCollectionFields,
@@ -53,7 +51,11 @@ import {
 import { collectionSummary, collectionGlobalDependencies } from '@/core/eval/batch';
 import type { ProjectEvaluation } from '@/core/eval/projectEval';
 import { buildDependencyGraph } from '@/core/graph/dependency';
-import { findCycles } from '@/core/graph/cycle';
+import { topologicalOrder } from '@/core/graph/cycle';
+import { evidenceWarning } from '@/core/model/health';
+import OperationNode from './nodes/OperationNode';
+import { quantityKind } from './CalculationPanel';
+import LinkDialog from './LinkDialog';
 import {
   bundleIdFromProxy,
   bundleProxyId,
@@ -64,7 +66,7 @@ import {
 import { summarizeBundle } from '@/core/graph/bundles';
 import { editorOwnsKey } from '@/utils/keyboard';
 import { formatNumber } from '@/utils/format';
-import { appendDependencyFormula } from './dependencyLink';
+
 import { nextNodePosition, uniqueNodeName } from './placement';
 import { dependencyTargetsFromEdgeIds } from '@/features/relations/relations';
 import type {
@@ -76,6 +78,7 @@ import type {
 import styles from './CanvasWorkspace.module.css';
 
 const nodeTypes: NodeTypes = {
+  operation: OperationNode,
   variable: VariableNodeView,
   group: GroupNodeView,
   bundle: BundleNodeView,
@@ -84,7 +87,7 @@ const nodeTypes: NodeTypes = {
 const EDGE_COLORS = {
   hierarchy: '#7f93a8',
   dependency: '#58c4ff',
-  influence: '#f0b84b',
+  influence: '#be9bff',
 } as const;
 
 interface RawEdge {
@@ -108,12 +111,20 @@ interface AggregatedEdge {
   count: number;
 }
 
-export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluation}) {
+export default function CanvasWorkspace({evaluation, reference, onBaseline}: {
+  evaluation:ProjectEvaluation;
+  reference?:ProjectEvaluation['values'];
+  onBaseline:(enabled:boolean)=>void;
+}) {
+  const [operations,setOperations] = useState(false);
+  const [link,setLink] = useState<{source:string;target:string}>();
+  const changed = useMemo(() => new Set(reference
+    ? Object.keys(evaluation.values).filter(id=>reference[id] !== evaluation.values[id]) : []
+  ),[reference,evaluation]);
   const project = useProjectStore((state) => state.project);
   const runCommand = useProjectStore((state) => state.runCommand);
   const readOnly = useProjectStore((state) => state.readOnly);
-  const values = useRuntimeStore((state) => state.values);
-  const errors = useRuntimeStore((state) => state.errors);
+  const {values, errors} = evaluation;
   const selectedNodeIds = useUiStore((state) => state.selectedNodeIds);
   const selectedBundleId = useUiStore((state) => state.selectedBundleId);
   const selectNodes = useUiStore((state) => state.selectNodes);
@@ -241,10 +252,17 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
             valueText: formatNumber(values[node.id]),
             error: errors[node.id],
             selected,
-            source: node.variableKind === 'constant',
+            category: node.role === 'output' && !node.observation
+              ? (node.tags.includes('compact') ? '指标' : quantityKind(node) + ' · 指标')
+              : quantityKind(node),
+            source: node.variableKind === 'constant' && !node.observation,
+            observation: !!node.observation,
+            formula: node.formula,
+            badge: node.observation ? (evidenceWarning(project,node.observation) ? '待复核' : 'n = ' + node.observation.validCount) : undefined,
+            delta: changed.has(node.id) ? formatNumber(reference?.[node.id]) + ' → ' + formatNumber(values[node.id]) : undefined,
             output: node.role === 'output',
             compact: node.tags.includes('compact'),
-            inputValue: node.variableKind === 'constant' && !readOnly ? node.value ?? 0 : undefined,
+            inputValue: node.variableKind === 'constant' && !node.observation && !readOnly ? node.value : undefined,
           },
         });
       }
@@ -284,7 +302,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
     visibleGraph,
     bundleSummaries,
     childCounts,
-    collectionStats,
+    collectionStats, project.datasets, reference, changed,
     viewState.groupCollapsed,
   ]);
 
@@ -412,8 +430,16 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
     }
 
     const edges: Edge[] = [];
+    const relations = new Map(project.relations.map(r => ['i:' + r.id, r]));
     for (const edge of aggregated.values()) {
-      const color = EDGE_COLORS[edge.kind];
+      const hidden = edge.kind === 'influence';
+      const rel = hidden ? relations.get(edge.originEdgeIds[0]!) : undefined;
+      const stale = rel?.evidence && evidenceWarning(project,rel.evidence);
+      const fitted = rel?.stage === 'fit';
+      const affected = edge.kind === 'dependency' && changed.has(edge.source) && changed.has(edge.target);
+      const color = stale ? '#ffc978' : hidden && !rel?.evidence ? '#9faac0' : affected ? '#74efc4' : EDGE_COLORS[edge.kind];
+      const detail = rel ? stale ? '待复核' : rel.evidence ?
+        (fitted ? '拟合 R² ' + rel.evidence.r2.toFixed(2) : '相关 r ' + rel.evidence.r.toFixed(2)) : '假设' : undefined;
       const arrow = { type: MarkerType.ArrowClosed, width: 14, height: 14, color };
       edges.push({
         id: edge.id,
@@ -422,17 +448,18 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
         sourceHandle: edge.sourceHandle,
         targetHandle: edge.targetHandle,
         type: 'default',
-        label: edge.count > 1 ? `×${edge.count}` : undefined,
-        labelStyle: { fill: '#9fb2c6', fontSize: 10 },
+        label: edge.count > 1 ? '×' + edge.count : detail,
+        interactionWidth: 20,
+        labelStyle: { fill: color, fontSize: 12 },
         labelBgStyle: { fill: '#111a24', fillOpacity: 0.9 },
         style: {
           stroke: color,
-          strokeWidth: edge.kind === 'hierarchy' ? 1.4 : 1.6,
+          strokeWidth: affected ? 3 : edge.kind === 'hierarchy' ? 1.2 : 2,
           strokeDasharray:
-            edge.kind === 'hierarchy' ? '5 4' : edge.kind === 'influence' ? '2 5' : edge.proxy ? '6 4' : undefined,
+            edge.kind === 'hierarchy' ? '5 4' : hidden ? (fitted && !stale ? undefined : '5 5') : edge.proxy ? '6 4' : undefined,
           opacity: edge.proxy ? 0.65 : 1,
         },
-        markerEnd: arrow,
+        markerEnd: hidden ? undefined : arrow,
         data: { proxy: edge.proxy, originEdgeIds: edge.originEdgeIds },
       });
     }
@@ -441,12 +468,49 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
     project.nodes,
     project.relations,
     evaluation.dependencyEdges,
+    project.datasets, changed,
     collectionDeps,
     edgeFilter,
     visibleGraph,
   ]);
 
   const [flowEdges, setFlowEdges] = useState<Edge[]>(baseEdges);
+  // Projection only. Formula operations never enter the project, undo stack or dependency index.
+  const projection = useMemo(() => {
+    if (!operations || edgeFilter === 'influence' || edgeFilter === 'hierarchy') return null;
+    const nodes: Node[] = [];
+    const ops = new Map<string,string>();
+    const extra: Edge[] = [];
+    const spacing = flowNodes.some(card => card.data.compact) ? 1.86 : 1.32;
+    for (const card of flowNodes) {
+      const x = card.position.x * spacing;
+      const y = card.position.y;
+      nodes.push({...card,position:{x,y}});
+      const n = project.nodes[card.id];
+      if (n?.kind !== 'variable' || n.variableKind !== 'formula' || card.hidden) continue;
+      const opId = 'operation:' + card.id;
+      ops.set(card.id,opId);
+      nodes.push({id:opId,type:'operation',selectable:false, draggable:false, connectable:false,
+        width:66, height:38, position:{x:x-100,y:y+23}, data:{text:n.formula ?? '',target:card.id}});
+      extra.push({id:'operation-result:' + card.id, source:opId,target:card.id,
+        sourceHandle:'dep-out',targetHandle:'dep-in',
+        style:{stroke:EDGE_COLORS.dependency,strokeWidth:2},
+        markerEnd:{type:MarkerType.ArrowClosed,color:EDGE_COLORS.dependency}});
+    }
+    return {nodes, edges:[...flowEdges.map(edge => {
+      if (edge.targetHandle !== 'dep-in') return edge;
+      const op = ops.get(edge.target);
+      return op ? {...edge,target:op} : edge;
+    }), ...extra]};
+  },[flowNodes,flowEdges,operations,project.nodes,edgeFilter]);
+  const projected = !!projection;
+  const previousProjection = useRef(false);
+  useEffect(() => {
+    if (previousProjection.current === projected) return;
+    previousProjection.current = projected;
+    const frame = requestAnimationFrame(() => void flow.current?.fitView({padding:0.12,maxZoom:1.25,duration:160}));
+    return () => cancelAnimationFrame(frame);
+  },[projected]);
 
   useEffect(() => {
     setFlowEdges(baseEdges);
@@ -479,10 +543,18 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
     (_event: unknown, edge: Edge) => {
       const data = edge.data as { originEdgeIds?: string[] } | undefined;
       const originIds = data?.originEdgeIds?.length ? data.originEdgeIds : [edge.id];
+      const hiddenIds = originIds.filter(id=>id.startsWith('i:'));
+      if (hiddenIds.length) {
+        useUiStore.getState().focusResearch(hiddenIds.length === 1 ? hiddenIds[0]!.slice(2) : null);
+        return;
+      }
+      if (edge.id.startsWith('operation-result:')) return focusRelation(edge.target);
       const targets = dependencyTargetsFromEdgeIds(originIds);
-      if (targets.length > 0) focusRelation(targets[0]!);
+      const target = targets[0] && project.nodes[targets[0]];
+      if (target && target.kind === 'collection') setEditingCollectionId(target.id);
+      else if (target) focusRelation(target.id);
     },
-    [focusRelation],
+    [focusRelation,project.nodes,setEditingCollectionId],
   );
 
   const connectDependency = useCallback(
@@ -516,34 +588,10 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
         return;
       }
 
-      const nextFormula = appendDependencyFormula(
-        targetNode.variableKind === 'formula' ? targetNode.formula : undefined,
-        sourceNode.name,
-      );
-      try {
-        runCommand('建立推导关系', (draft) => {
-          updateNode(draft, targetId, {
-            variableKind: 'formula',
-            formula: nextFormula,
-            ...(targetNode.variableKind === 'constant' && targetNode.role === 'input'
-              ? { role: 'intermediate' as const }
-              : {}),
-          } as Partial<AnyNode>);
-          const graph = buildDependencyGraph(draft);
-          const { inCycle } = findCycles(graph.dependencies);
-          if (inCycle.has(targetId)) {
-            throw new Error('这条连线会形成循环引用');
-          }
-        });
-        message.success(
-          `已建立 ${sourceNode.label} → ${targetNode.label}，可在「关系结构」里修改公式`,
-        );
-        focusRelation(targetId);
-      } catch (error) {
-        message.error(error instanceof Error ? error.message : String(error));
-      }
+      if (targetNode.observation) return void message.info('观测量是只读快照，请另建派生量');
+      setLink({source:sourceId,target:targetId});
     },
-    [project, runCommand, focusRelation],
+    [project],
   );
 
   const onConnect = useCallback(
@@ -556,8 +604,10 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
       }
       try {
         if (sourceHandle === 'influence-out' && targetHandle === 'influence-in') {
-          runCommand('新建影响关系', (draft) => {
-            addInfluence(draft, source, target);
+          runCommand('记录隐藏关联假设', (draft) => {
+            const relation = addInfluence(draft, source, target);
+            relation.stage = 'hypothesis';
+            relation.author = '手动连线';
           });
           return;
         }
@@ -619,7 +669,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-      if (editorOwnsKey(event) || useProjectStore.getState().readOnly) {
+      if (editorOwnsKey(event) || useProjectStore.getState().readOnly || link || packOpen) {
         return;
       }
       if (selectedEdgesRef.current.length === 0) return;
@@ -628,7 +678,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [deleteSelectedEdges]);
+  }, [deleteSelectedEdges,link,packOpen]);
 
   const onNodeDragStart = useCallback(() => {
     draggingRef.current = true;
@@ -807,20 +857,11 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
     const graph = buildDependencyGraph(project);
     const levels = new Map<NodeId, number>();
     for (const node of variables) levels.set(node.id, 0);
-    for (let pass = 0; pass < variables.length + 2; pass += 1) {
-      let changed = false;
-      for (const node of variables) {
-        if (node.variableKind !== 'formula') continue;
-        let next = 0;
-        for (const dep of graph.dependencies.get(node.id) ?? []) {
-          next = Math.max(next, (levels.get(dep) ?? 0) + 1);
-        }
-        if (next > (levels.get(node.id) ?? 0)) {
-          levels.set(node.id, next);
-          changed = true;
-        }
+    const {order} = topologicalOrder(variables.map(v=>v.id),graph.dependencies);
+    for (const id of order) {
+      for (const dep of graph.dependencies.get(id) ?? []) {
+        levels.set(id,Math.max(levels.get(id) ?? 0,(levels.get(dep) ?? 0)+1));
       }
-      if (!changed) break;
     }
     const moves: Record<NodeId, Vec2> = {};
     const groups = Object.values(project.nodes).filter((node) => node.kind === 'group');
@@ -848,6 +889,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
       });
     }
     runCommand('自动排列', (draft) => moveNodes(draft, moves));
+    requestAnimationFrame(() => requestAnimationFrame(() => void flow.current?.fitView({padding:0.1,maxZoom:1.25})));
   }
 
   const hasNodes = Object.keys(project.nodes).length > 0;
@@ -855,9 +897,9 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
   return (
     <div className={styles.wrapper}>
       <div className={styles.toolbar}>
-        <Tooltip title="新建数值量：公式写在「关系结构」里，画布只显示量">
+        <Tooltip title="新建输入量，可以通过公式转成派生量">
           <Button size="small" icon={<PlusOutlined />} disabled={readOnly} onClick={() => addNode('variable')}>
-            变量
+            数值
           </Button>
         </Tooltip>
         <Dropdown
@@ -901,6 +943,13 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
           if (center) void api.fitView({ nodes: [center], minZoom: 1, maxZoom: 1.15, duration: 200 });
         }}>聚焦</Button>
         <Button size="small" disabled={!hasNodes} onClick={() => void flow.current?.fitView({ padding: 0.18, duration: 200 })}>全图</Button>
+        <Button size="small" disabled={edgeFilter === 'hierarchy' || edgeFilter === 'influence'} type={projected ? 'primary':'default'}
+          onClick={()=>setOperations(!operations)}>{projected ? '收起运算' : '展开运算'}</Button>
+        <Tooltip title="记住当前各量的值。修改输入后，绿色标出变化的计算路径。">
+          <Button size="small" disabled={!hasNodes} onClick={()=>onBaseline(!reference)}>
+            {reference ? '取消基准 · ' + changed.size + ' 项变化' : '记录基准'}
+          </Button>
+        </Tooltip>
         <Segmented
           size="small"
           value={edgeFilter}
@@ -908,8 +957,8 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
           options={[
             { label: '全部', value: 'all' },
             { label: '归属', value: 'hierarchy' },
-            { label: '依赖', value: 'dependency' },
-            { label: '影响', value: 'influence' },
+            { label: '显式', value: 'dependency' },
+            { label: '隐藏', value: 'influence' },
           ]}
         />
       </div>
@@ -921,8 +970,10 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
       )}
 
       <ReactFlow
-        nodes={flowNodes}
-        edges={flowEdges}
+        nodes={projection?.nodes ?? flowNodes}
+        edges={projection?.edges ?? flowEdges}
+        nodesDraggable={!readOnly && !projected}
+        nodesConnectable={!readOnly && !projected}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
@@ -933,6 +984,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
         onNodeDragStop={onNodeDragStop}
         onNodeDoubleClick={(_event, clicked) => {
           const target = project.nodes[clicked.id];
+          if (target?.kind === 'variable' && target.variableKind === 'formula') return focusRelation(target.id);
           if (target?.kind !== 'collection') return;
           selectNodes([target.id]);
           setEditingCollectionId(target.id);
@@ -942,7 +994,7 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
         fitView
         onInit={instance => { flow.current = instance; }}
         fitViewOptions={{
-          padding: 0.08, minZoom: flowNodes.length <= 10 ? 0.32 : 0.88, maxZoom: 1.22,
+          padding: 0.13, minZoom: 0.2, maxZoom: 1.22,
           nodes: selectedNodeIds.length && flowNodes.some(node => selectedNodeIds.includes(node.id))
             ? flowNodes.filter(node => selectedNodeIds.includes(node.id)) : undefined,
         }}
@@ -964,47 +1016,12 @@ export default function CanvasWorkspace({evaluation}: {evaluation:ProjectEvaluat
         />}
       </ReactFlow>
 
-      <div className={styles.legend}>
-        {(
-          [
-            ['all', '全部', ''],
-            ['hierarchy', '归属', `#8b93a7`],
-            ['dependency', '依赖', `#4f9dff`],
-            ['influence', '影响', `#e8b45a`],
-          ] as const
-        ).map(([value, label, color]) => {
-          const count =
-            value === 'all'
-              ? undefined
-              : value === 'hierarchy'
-                ? Object.values(project.nodes).filter((node) => node.parentId).length
-                : value === 'dependency'
-                  ? evaluation.dependencyEdges.length + collectionDeps.length
-                  : project.relations.length;
-          const active = edgeFilter === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              className={`${styles.legendItem} ${active ? styles.legendItemActive : ''}`}
-              title={value === 'all' ? '显示全部关系' : `只看${label}关系（再点一次恢复全部）`}
-              onClick={() => setEdgeFilter(active && value !== 'all' ? 'all' : (value as EdgeFilter))}
-            >
-              {color ? (
-                <span
-                  className={styles.legendSwatch}
-                  style={{
-                    background: color,
-                    opacity: value === 'influence' ? 0.8 : 1,
-                  }}
-                />
-              ) : null}
-              {label}
-              {typeof count === 'number' ? <span className={styles.legendCount}>{count}</span> : null}
-            </button>
-          );
-        })}
+      <div className={styles.key}>
+        <span><b>→</b> 显式计算 {evaluation.dependencyEdges.length + collectionDeps.length}</span>
+        <button onClick={() => useUiStore.getState().focusResearch(null)}><b>┄</b> 隐藏关联 {project.relations.length}</button>
+        <small>{projected ? '运算视图 · 点击运算符查看代入步骤' : '选中数值查看来源，双击派生量编辑公式'}</small>
       </div>
+      {link && <LinkDialog {...link} close={()=>setLink(undefined)} current={evaluation} />}
 
       <Modal
         title="打包为折叠包"

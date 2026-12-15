@@ -42,12 +42,13 @@ export function stableStringify(value: unknown): string {
   return `{${parts.join(',')}}`;
 }
 
-export const EVAL_VERSION = '2';
+export const EVAL_VERSION = '3';
 
 function variableFingerprint(node: VariableNode): unknown {
   return {
     id: node.id,
     kind: node.kind,
+    name: node.name,
     variableKind: node.variableKind,
     role: node.role,
     value: node.variableKind === 'constant' ? node.value : undefined,

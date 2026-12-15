@@ -4,7 +4,6 @@ import { resolveFormulaName } from '@/core/graph/dependency';
 import {
   analyzeCollectionFields,
   isNumericFieldType,
-  resolveFieldName,
 } from '@/core/model/collection';
 import type { CollectionNode, Project, VariableNode } from '@/core/model/types';
 import type { ColumnarTable } from '@/core/logs/parse';
@@ -66,12 +65,16 @@ export function evaluateCollectionColumns(
 ): CollectionBatchResult {
   const rowCount = table.rowCount;
   const analysis = analyzeCollectionFields(node);
-  const fields: Record<string, BatchFieldResult> = {};
+  const fields: Record<string, BatchFieldResult> = Object.create(null);
+  const byId = new Map(node.fields.map(field => [field.id, field]));
+  const byName = new Map(node.fields.map(field => [field.name.toLocaleLowerCase(), field]));
+  const failed = new Uint8Array(rowCount);
   const fieldErrors: Record<string, string> = Object.fromEntries(analysis.fieldErrors);
   const variables = Object.values(project.nodes).filter(
     (candidate): candidate is VariableNode => candidate.kind === 'variable',
   );
 
+  // Display order has no computational meaning. Materialize all inputs first.
   for (const field of node.fields) {
     if (field.role === 'input') {
       const index = columnIndexFor(table, field.sourceColumnId);
@@ -109,11 +112,15 @@ export function evaluateCollectionColumns(
           badRows: vector.badCount,
         };
       }
-      continue;
+    } else {
+      // Include placeholders even for blocked fields such as cycles.
+      fields[field.id] = emptyField(field.id, rowCount, true);
     }
+  }
 
-    const result = emptyField(field.id, rowCount, true);
-    fields[field.id] = result;
+  for (const id of analysis.order) {
+    const field = byId.get(id)!;
+    const result = fields[id]!;
     if (fieldErrors[field.id]) continue;
 
     const parsed = analysis.parsed.get(field.id);
@@ -122,15 +129,22 @@ export function evaluateCollectionColumns(
       continue;
     }
     const ast = parsed.ast;
+    const references = new Map<string, BatchFieldResult | undefined>();
+    function lookup(name: string) {
+      if (!references.has(name)) {
+        const field = byName.get(name.toLocaleLowerCase());
+        references.set(name, field ? fields[field.id] : undefined);
+      }
+      return references.get(name);
+    }
 
     for (let row = 0; row < rowCount; row += 1) {
       try {
         const value = evaluateNumber(ast, {
           getVariable: (name) => {
-            const target = resolveFieldName(node.fields, name);
-            if (target) {
-              const source = fields[target.id];
-              if (!source || !source.numeric) {
+            const source = lookup(name);
+            if (source) {
+              if (!source.numeric) {
                 throw new FormulaError(`字段「${name}」不可用`, 0, 'MISSING_FIELD');
               }
               if (source.valid[row] !== 1) {
@@ -147,6 +161,7 @@ export function evaluateCollectionColumns(
         result.valid[row] = 1;
       } catch (error) {
         const message = error instanceof FormulaError ? error.message : String(error);
+        failed[row] = 1;
         result.errorRows += 1;
         if (!result.firstError) result.firstError = { row, message };
       }
@@ -181,20 +196,7 @@ export function evaluateCollectionColumns(
     throw new FormulaError(`${name} 不是可调用对象`, 0);
   }
 
-  let errorRows = 0;
-  for (let row = 0; row < rowCount; row += 1) {
-    let failed = false;
-    for (const field of node.fields) {
-      if (field.role !== 'derived') continue;
-      const result = fields[field.id]!;
-      if (result.errorRows > 0 && result.valid[row] !== 1) {
-        failed = true;
-        break;
-      }
-    }
-    if (failed) errorRows += 1;
-  }
-
+  const errorRows = failed.reduce((count, flag) => count + flag, 0);
   return {
     rowCount,
     order: analysis.order,

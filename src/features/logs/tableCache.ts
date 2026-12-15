@@ -1,32 +1,35 @@
 import type { ColumnarTable } from '@/core/logs/parse';
+import type { DatasetMeta } from '@/core/model/types';
 
-interface CacheEntry {
-  datasetHash: string;
-  table: ColumnarTable;
+/** Parse settings can change before the next rebuild updates the dataset hash. */
+export function parseSettingsKey(meta: DatasetMeta): string {
+  return JSON.stringify([
+    meta.format, meta.encoding, meta.delimiter, meta.hasHeader ?? true,
+    meta.timeZone, meta.dateFormat,
+  ]);
 }
 
-/**
- * Parsed columns live outside React/Zustand so large arrays never enter the
- * document store or trigger renders. Keyed by dataset hash so stale parses are
- * ignored automatically.
- */
-const cache = new Map<string, CacheEntry>();
-
-export function cacheTable(datasetId: string, datasetHash: string, table: ColumnarTable): void {
-  cache.set(datasetId, { datasetHash, table });
+/** Exports retain dataset IDs and content hashes but never transfer local blobs. */
+export function tableBinding(projectId: string, meta: DatasetMeta): string | null {
+  if (meta.dataUnavailable || !meta.blobKey) return null;
+  return JSON.stringify([
+    projectId, meta.id, meta.blobKey, meta.datasetHash, parseSettingsKey(meta),
+  ]);
 }
 
-export function getCachedTable(datasetId: string, datasetHash: string): ColumnarTable | undefined {
-  const entry = cache.get(datasetId);
-  if (!entry || entry.datasetHash !== datasetHash) return undefined;
-  return entry.table;
+const cache = new Map<string, { binding: string; table: ColumnarTable }>();
+
+export function cacheTable(projectId: string, meta: DatasetMeta, table: ColumnarTable): void {
+  const binding = tableBinding(projectId, meta);
+  if (binding) cache.set(meta.id, { binding, table });
 }
 
-export function hasCachedTable(datasetId: string): boolean {
-  return cache.has(datasetId);
+export function getCachedTable(projectId: string, meta: DatasetMeta): ColumnarTable | undefined {
+  const entry = cache.get(meta.id);
+  return entry && entry.binding === tableBinding(projectId, meta) ? entry.table : undefined;
 }
 
 export function dropTableCache(datasetId?: string): void {
-  if (datasetId) cache.delete(datasetId);
+  if (datasetId !== undefined) cache.delete(datasetId);
   else cache.clear();
 }

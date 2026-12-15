@@ -8,7 +8,7 @@ import { revalidateAnalysisViews } from '@/core/model/analysisViews';
 import { getBlobBytes } from '@/platform/storage/idbBlob';
 import { useProjectStore } from '@/stores/projectStore';
 import { useRuntimeStore, type DatasetRuntime } from '@/stores/runtimeStore';
-import { cacheTable, getCachedTable } from './tableCache';
+import { cacheTable, dropTableCache, getCachedTable, tableBinding } from './tableCache';
 
 function findMeta(datasetId: string): DatasetMeta | undefined {
   return useProjectStore.getState().project.datasets.find((dataset) => dataset.id === datasetId);
@@ -16,27 +16,6 @@ function findMeta(datasetId: string): DatasetMeta | undefined {
 
 function fileNameFor(meta: DatasetMeta): string {
   return `${meta.name}.${meta.format === 'jsonl' ? 'jsonl' : 'csv'}`;
-}
-
-/**
- * Parse-relevant fields. Compared field-by-field rather than by
- * `parseParamsHash`: a settings change writes the new fields but intentionally
- * keeps the old hash until the rebuild adopts the new output, so a hash
- * comparison would discard every rebuild started after an edit.
- */
-export function parseSettingsKey(meta: DatasetMeta): string {
-  return [
-    meta.format,
-    meta.encoding ?? '',
-    meta.delimiter ?? '',
-    meta.hasHeader ?? true,
-    meta.timeZone ?? '',
-    meta.dateFormat ?? '',
-  ].join('\u0001');
-}
-
-function sameParseSettings(left: DatasetMeta, right: DatasetMeta): boolean {
-  return parseSettingsKey(left) === parseSettingsKey(right);
 }
 
 /** Stored column types are authoritative so rebuilds reproduce the same schema. */
@@ -64,51 +43,70 @@ export function invalidateDatasetRebuild(datasetId: string): void {
   rebuildEpochs.set(datasetId, (rebuildEpochs.get(datasetId) ?? 0) + 1);
 }
 
-/**
- * Return the parsed table for a dataset, rebuilding from the stored blob when
- * the in-memory cache is missing (e.g. after a refresh). Rebuilds are safe to
- * repeat and only write metadata back when the digest actually changed.
- * Concurrent callers for the same hash share one parse.
- */
+/** Clear project-scoped UI state and invalidate callbacks even on A → B → A. */
+let generation = 0;
+export function resetDatasetRuntime(): void {
+  generation++;
+  rebuilds.clear();
+  rebuildEpochs.clear();
+  dropTableCache();
+  useRuntimeStore.setState({ datasetRuntime: {}, replaceState: undefined });
+}
+
+/** Only a bound local source can supply data to a preview, analysis or table. */
 export function ensureDatasetTable(datasetId: string): Promise<ColumnarTable | null> {
+  const projectId = useProjectStore.getState().project.id;
   const meta = findMeta(datasetId);
   if (!meta) return Promise.resolve(null);
-  // A replacement owns this dataset until it commits or aborts; never parse the
-  // outgoing source in the meantime.
-  if (useRuntimeStore.getState().replaceState?.datasetId === datasetId) {
-    return Promise.resolve(getCachedTable(datasetId, meta.datasetHash) ?? null);
+  if (useRuntimeStore.getState().replaceState?.datasetId === datasetId) return Promise.resolve(null);
+
+  const binding = tableBinding(projectId, meta);
+  if (!binding || !meta.blobKey) {
+    markRuntime(datasetId, {
+      blobPresent: false, rowsLoaded: false, loadedDatasetHash: undefined,
+      rebuildState: 'error', error: '数据源缺失，请重新导入或替换数据',
+    });
+    return Promise.resolve(null);
   }
+  const cached = getCachedTable(projectId, meta);
+  if (cached) {
+    const state = useRuntimeStore.getState();
+    const flags = state.datasetRuntime[datasetId];
+    if (flags?.rebuildState !== 'idle' || flags.loadedDatasetHash !== meta.datasetHash) {
+      state.setDatasetRuntime(datasetId, {
+        blobPresent: true, rowsLoaded: true, loadedDatasetHash: meta.datasetHash, rebuildState: 'idle',
+      });
+    }
+    return Promise.resolve(cached);
+  }
+
+  const currentGeneration = generation;
   const epoch = rebuildEpochs.get(datasetId) ?? 0;
-  const key = `${datasetId}:${meta.datasetHash}:${epoch}`;
+  const key = JSON.stringify([binding, epoch, generation]);
   const running = rebuilds.get(key);
   if (running) return running;
-  const task = rebuildDatasetTable(datasetId);
+
+  // Guard every await boundary, including failed reads and parser exceptions.
+  function current(): boolean {
+    const latest = findMeta(datasetId);
+    return !!latest && currentGeneration === generation &&
+      (rebuildEpochs.get(datasetId) ?? 0) === epoch &&
+      useRuntimeStore.getState().replaceState?.datasetId !== datasetId &&
+      tableBinding(useProjectStore.getState().project.id, latest) === binding;
+  }
+  const task = rebuildDatasetTable(projectId, meta, meta.blobKey, current);
   rebuilds.set(key, task);
-  void task.finally(() => {
+  const clear = () => {
     if (rebuilds.get(key) === task) rebuilds.delete(key);
-  });
+  };
+  void task.then(clear, clear);
   return task;
 }
 
-async function rebuildDatasetTable(datasetId: string): Promise<ColumnarTable | null> {
-  const meta = findMeta(datasetId);
-  if (!meta) return null;
-  const epoch = rebuildEpochs.get(datasetId) ?? 0;
-
-  const cached = getCachedTable(datasetId, meta.datasetHash);
-  if (cached) return cached;
-  if (useRuntimeStore.getState().replaceState?.datasetId === datasetId) return null;
-
-  if (meta.dataUnavailable || !meta.blobKey) {
-    markRuntime(datasetId, {
-      blobPresent: false,
-      rowsLoaded: false,
-      rebuildState: 'error',
-      error: '数据源缺失，请重新导入或替换数据',
-    });
-    return null;
-  }
-
+async function rebuildDatasetTable(
+  projectId: string, meta: DatasetMeta, blobKey: string, current: () => boolean,
+): Promise<ColumnarTable | null> {
+  const datasetId = meta.id;
   markRuntime(datasetId, {
     blobPresent: true,
     rowsLoaded: false,
@@ -118,7 +116,8 @@ async function rebuildDatasetTable(datasetId: string): Promise<ColumnarTable | n
   });
 
   try {
-    const bytes = await getBlobBytes(meta.blobKey);
+    const bytes = await getBlobBytes(blobKey);
+    if (!current()) return null;
     if (!bytes) {
       markRuntime(datasetId, {
         blobPresent: false,
@@ -150,18 +149,8 @@ async function rebuildDatasetTable(datasetId: string): Promise<ColumnarTable | n
         ? await parseInWorker(options)
         : importDataset(options);
 
-    // Parse settings may have changed while this rebuild was running; the
-    // newer task owns the result and the runtime flags.
     const latest = findMeta(datasetId);
-    if (
-      !latest ||
-      (rebuildEpochs.get(datasetId) ?? 0) !== epoch ||
-      useRuntimeStore.getState().replaceState?.datasetId === datasetId ||
-      !sameParseSettings(latest, meta) ||
-      latest.rawBytesHash !== meta.rawBytesHash
-    ) {
-      return null;
-    }
+    if (!latest || !current()) return null;
 
     if (result.meta.rawBytesHash !== meta.rawBytesHash) {
       markRuntime(datasetId, {
@@ -187,9 +176,9 @@ async function rebuildDatasetTable(datasetId: string): Promise<ColumnarTable | n
 
     let nextMeta = latest;
     if (result.meta.datasetHash !== latest.datasetHash) {
-      // Parser upgrade, changed parse settings or silent data drift: adopt the
-      // new output and let the normal autosave persist it. dataRevision bumps
-      // on bound collections once collection support lands in M3.
+      if (useProjectStore.getState().readOnly) {
+        throw Error('数据重新解析后发生变化，请在可编辑的标签页重建');
+      }
       nextMeta = {
         ...latest,
         columns: result.meta.columns,
@@ -198,6 +187,7 @@ async function rebuildDatasetTable(datasetId: string): Promise<ColumnarTable | n
         outputDigest: result.meta.outputDigest,
         datasetHash: result.meta.datasetHash,
         parseParamsHash: result.meta.parseParamsHash,
+        contentHash: result.meta.contentHash,
         hasHeader: result.meta.hasHeader,
         encoding: result.meta.encoding,
         delimiter: result.meta.delimiter,
@@ -214,7 +204,7 @@ async function rebuildDatasetTable(datasetId: string): Promise<ColumnarTable | n
       );
     }
 
-    cacheTable(datasetId, nextMeta.datasetHash, result.table);
+    cacheTable(projectId, nextMeta, result.table);
     markRuntime(datasetId, {
       blobPresent: true,
       rowsLoaded: true,
@@ -232,7 +222,7 @@ async function rebuildDatasetTable(datasetId: string): Promise<ColumnarTable | n
   } catch (error) {
     // A failed rebuild of the outgoing source must not stomp the replacement's
     // runtime state.
-    if (useRuntimeStore.getState().replaceState?.datasetId === datasetId) return null;
+    if (!current()) return null;
     markRuntime(datasetId, {
       blobPresent: true,
       rowsLoaded: false,

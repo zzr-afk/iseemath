@@ -38,7 +38,7 @@ import {
   removeDataset,
   replaceDatasetMeta,
 } from '@/core/model/commands';
-import { validateAnalysisView, viewReferencedColumnIds } from '@/core/model/analysisViews';
+import { restoreAnalysisView, validateAnalysisView, viewReferencedColumnIds } from '@/core/model/analysisViews';
 import { makeBlobKey, putBlob } from '@/platform/storage/idbBlob';
 import { clearBlobGc, enqueueBlobGc } from '@/platform/storage/blobGc';
 import { useProjectStore } from '@/stores/projectStore';
@@ -46,8 +46,8 @@ import { useRuntimeStore } from '@/stores/runtimeStore';
 import {
   ensureDatasetTable,
   invalidateDatasetRebuild,
-  parseSettingsKey,
 } from './datasetRuntime';
+import { useDatasetTable } from './useDatasetTable';
 import { replaceDatasetSource } from './replaceDataset';
 import { cacheTable, dropTableCache } from './tableCache';
 import { parseInWorker, WORKER_PARSE_THRESHOLD } from './logImportClient';
@@ -140,10 +140,6 @@ export default function LogWorkspace() {
   const removeDatasetRuntime = useRuntimeStore((state) => state.removeDatasetRuntime);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [table, setTable] = useState<ColumnarTable | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
   const [importOpen, setImportOpen] = useState(false);
   const [fileName, setFileName] = useState('');
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
@@ -155,7 +151,6 @@ export default function LogWorkspace() {
   const [parseError, setParseError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const loadToken = useRef(0);
   const parseToken = useRef(0);
 
   const [mode, setMode] = useState<'preview' | 'analysis'>('preview');
@@ -173,8 +168,6 @@ export default function LogWorkspace() {
   const replaceState = useRuntimeStore((state) => state.replaceState);
   const [replacing, setReplacing] = useState(false);
   const replaceInput = useRef<HTMLInputElement | null>(null);
-  /** Dataset whose current table was produced by the active selectedSource. */
-  const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (skipQueryReset.current) {
@@ -187,11 +180,11 @@ export default function LogWorkspace() {
 
   const datasets = project.datasets;
   const selectedMeta = datasets.find((dataset) => dataset.id === selectedId) ?? null;
+  const { table, loading, loadError } = useDatasetTable(selectedMeta);
 
   useEffect(() => {
     if (selectedId && !datasets.some((dataset) => dataset.id === selectedId)) {
       setSelectedId(null);
-      setTable(null);
     }
     if (!selectedId && datasets.length > 0) {
       setSelectedId(datasets[0]!.id);
@@ -200,118 +193,14 @@ export default function LogWorkspace() {
 
   // Load the stored parse settings into the edit form when switching datasets.
   useEffect(() => {
-    const meta = project.datasets.find((dataset) => dataset.id === selectedId);
+    const meta = selectedMeta;
     if (!meta) return;
     setEditEncoding((meta.encoding as SupportedEncoding | undefined) ?? 'utf-8');
     setEditDelimiter(meta.delimiter ?? ',');
     setEditHasHeader(meta.hasHeader ?? true);
     setEditTimeZone(meta.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
     setEditDateFormat(meta.dateFormat ?? 'auto');
-  }, [selectedId]);
-
-  /**
-   * Load (or rebuild) the selected dataset's table. Every trigger — selection,
-   * parse settings change, undo of a replacement — goes through here so the
-   * load token, runtime flags and error surface stay consistent.
-   */
-  const startLoad = useCallback(
-    (datasetId: string, announce: boolean) => {
-      const token = (loadToken.current += 1);
-      setLoading(true);
-      setLoadError(null);
-      setTable(null);
-      void ensureDatasetTable(datasetId)
-        .then((result) => {
-          if (loadToken.current !== token) return;
-          if (!result) {
-            const runtime = useRuntimeStore.getState().datasetRuntime[datasetId];
-            setLoadError(runtime?.error ?? '数据源不可用，无法读取内容');
-            return;
-          }
-          setTable(result);
-          loadedFor.current = datasetId;
-          if (announce) {
-            message.success(
-              `已按当前解析设置重建：${result.rowCount} 行 · ${result.columns.length} 列`,
-            );
-          }
-        })
-        .catch((error) => {
-          if (loadToken.current !== token) return;
-          setLoadError(error instanceof Error ? error.message : String(error));
-        })
-        .finally(() => {
-          if (loadToken.current === token) setLoading(false);
-        });
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!selectedId) {
-      setTable(null);
-      return undefined;
-    }
-    startLoad(selectedId, false);
-    return () => {
-      loadToken.current += 1;
-    };
-  }, [selectedId, startLoad]);
-
-  // A dataset's parse settings can change without the selection changing:
-  // 解析设置 command, or undo/redo of it. The cached table then belongs to the
-  // old settings, so drop it and rebuild from the original bytes.
-  const settingsKey = useMemo(
-    () => (selectedMeta ? parseSettingsKey(selectedMeta) : null),
-    [selectedMeta],
-  );
-  const loadedSettings = useRef<{ datasetId: string; key: string } | null>(null);
-  useEffect(() => {
-    if (!selectedId || !settingsKey) {
-      loadedSettings.current = null;
-      return;
-    }
-    const previous = loadedSettings.current;
-    loadedSettings.current = { datasetId: selectedId, key: settingsKey };
-    if (!previous || previous.datasetId !== selectedId || previous.key === settingsKey) {
-      return;
-    }
-    invalidateDatasetRebuild(selectedId);
-    dropTableCache(selectedId);
-    setDatasetRuntime(selectedId, {
-      blobPresent: true,
-      rowsLoaded: false,
-      loadedDatasetHash: undefined,
-      rebuildState: 'pending',
-      error: undefined,
-      integrityError: undefined,
-      expectOutputChange: true,
-      driftWarning: undefined,
-    });
-    startLoad(selectedId, true);
-  }, [selectedId, settingsKey, setDatasetRuntime, startLoad]);
-
-  // The document hash can change without a settings change: undoing a dataset
-  // replacement restores the old blobKey/datasetHash. Once the loaded table no
-  // longer matches the document, rebuild from the (restored) source.
-  useEffect(() => {
-    if (!selectedId || !selectedMeta || loading) return;
-    if (replaceState?.datasetId === selectedId) return;
-    if (loadedFor.current !== selectedId) return;
-    const runtime = datasetRuntime[selectedId];
-    if (!runtime || runtime.rebuildState !== 'idle') return;
-    if (runtime.loadedDatasetHash === selectedMeta.datasetHash) return;
-    invalidateDatasetRebuild(selectedId);
-    dropTableCache(selectedId);
-    startLoad(selectedId, false);
-  }, [
-    selectedId,
-    selectedMeta,
-    datasetRuntime,
-    loading,
-    replaceState?.datasetId,
-    startLoad,
-  ]);
+  }, [selectedMeta]);
 
   const parsePending = useCallback(async () => {
     if (!fileBytes) return;
@@ -385,6 +274,10 @@ export default function LogWorkspace() {
     const blobKey = makeBlobKey(projectId);
     try {
       await putBlob(projectId, blobKey, pending.bytes, 'text/plain', pending.result.meta.id);
+      const active = useProjectStore.getState();
+      if (active.project.id !== projectId || active.readOnly) {
+        throw Error('项目或写入状态已变化，已取消导入');
+      }
       const baseName = fileName.replace(/\.[^.]+$/, '') || fileName;
       const meta: DatasetMeta = {
         ...pending.result.meta,
@@ -402,7 +295,7 @@ export default function LogWorkspace() {
       // The document now references the blob; the registration only existed to
       // cover a crash between the write and this commit.
       void clearBlobGc(blobKey).catch(() => undefined);
-      cacheTable(meta.id, meta.datasetHash, pending.result.table);
+      cacheTable(projectId, meta, pending.result.table);
       setDatasetRuntime(meta.id, {
         blobPresent: true,
         rowsLoaded: true,
@@ -428,11 +321,9 @@ export default function LogWorkspace() {
       message.info('正在替换数据源，请等待完成');
       return;
     }
+    invalidateDatasetRebuild(selectedId);
     dropTableCache(selectedId);
-    setLoading(true);
     const result = await ensureDatasetTable(selectedId);
-    setTable(result);
-    setLoading(false);
     if (result) message.success('已重建数据集');
   };
 
@@ -468,9 +359,7 @@ export default function LogWorkspace() {
     setSettingsOpen(false);
     if (unchanged) return;
 
-    // The settings effect below sees the changed fields and rebuilds. Keeping
-    // the rebuild trigger in one place means undo/redo of this command is
-    // handled too.
+    // The binding key covers parse settings, including undo/redo.
     try {
       runCommand('修改解析设置', (draft) => {
         replaceDatasetMeta(draft, nextMeta);
@@ -502,8 +391,6 @@ export default function LogWorkspace() {
     }
     dropTableCache(dataset.id);
     removeDatasetRuntime(dataset.id);
-    setTable(null);
-    setLoadError(null);
     // The blob stays for the 24h undo window; GC deletes it only if the
     // document still does not reference it after that.
     if (blobKey) {
@@ -527,23 +414,13 @@ export default function LogWorkspace() {
     setReplacing(true);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (useProjectStore.getState().project.id !== project.id) return;
       const outcome = await replaceDatasetSource(datasetId, file.name, bytes);
       if (!outcome.ok) {
         if (outcome.cancelled) message.info(outcome.error);
         else message.error(outcome.error);
         return;
       }
-      // The replacement already produced the new table; stop any in-flight
-      // selection/settings load from overwriting it.
-      loadToken.current += 1;
-      loadedFor.current = datasetId;
-      loadedSettings.current = {
-        datasetId,
-        key: parseSettingsKey(outcome.meta),
-      };
-      setTable(outcome.table);
-      setLoadError(null);
-      setLoading(false);
       message.success(
         `已替换数据源：${outcome.table.rowCount} 行 · ${outcome.table.columns.length} 列`,
       );
@@ -614,6 +491,16 @@ export default function LogWorkspace() {
     }
   };
 
+  const repairView = (view: AnalysisView) => {
+    if (readOnly) return;
+    try {
+      runCommand('恢复分析视图', draft => restoreAnalysisView(draft, view.id));
+      message.success(`已验证引用列并恢复视图「${view.name}」`);
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const applyAnalysisView = (view: AnalysisView) => {
     const viewDataset = datasets.find((dataset) => dataset.id === view.datasetId);
     if (!viewDataset) {
@@ -637,7 +524,7 @@ export default function LogWorkspace() {
       }
       message.info(`视图「${view.name}」将等数据集重建完成后运行`);
     }
-    skipQueryReset.current = true;
+    skipQueryReset.current = selectedId !== view.datasetId;
     setSelectedId(view.datasetId);
     setQuery({
       filters: view.filters,
@@ -673,14 +560,27 @@ export default function LogWorkspace() {
 
   const aggregateCols = useMemo(() => {
     if (!aggregation.result) return [];
+    const samples = aggregation.result.sampleCounts;
     return aggregation.result.columns.map((column, index) => ({
       key: column.id,
       dataIndex: String(index),
       title: column.name,
-      width: 150,
-      render: (value: string | number | null) => formatCell(value, column.type, selectedMeta?.timeZone),
+      width: 180,
+      render: (value: string | number | null, row: Record<string, unknown>) => {
+        const result = formatCell(value, column.type, selectedMeta?.timeZone);
+        const counts = samples?.[Number(row.__row)]?.[index - query.groupBy.length];
+        if (!counts) return result;
+        return (
+          <div>
+            <div>{result}</div>
+            <div style={{fontSize: 11, color: 'var(--text-secondary)'}}>
+              有效 {counts.valid}/{counts.total} · 空 {counts.empty} · 坏 {counts.bad}
+            </div>
+          </div>
+        );
+      },
     }));
-  }, [aggregation.result, selectedMeta?.timeZone]);
+  }, [aggregation.result, query.groupBy.length, selectedMeta?.timeZone]);
 
   const selectedRuntime = selectedId ? datasetRuntime[selectedId] : undefined;
   const totalNull = table
@@ -746,11 +646,23 @@ export default function LogWorkspace() {
                 <div className={styles.viewBody}>
                   <div className={styles.datasetName}>{view.name}</div>
                   <div className={styles.datasetMeta}>
-                    <span>{dataset?.name ?? '数据集缺失'}</span>
+                    <span title={dataset?.name} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {dataset?.name ?? '数据集缺失'}
+                    </span>
                     {view.status === 'broken' && (
                       <Tag color="error" title={view.brokenReason}>
                         失效
                       </Tag>
+                    )}
+                    {view.status === 'broken' && dataset?.blobKey && !dataset.dataUnavailable && (
+                      <Button size="small" type="link" disabled={readOnly}
+                        title="按当前数据集核对列名与类型，恢复视图定义"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          repairView(view);
+                        }}>
+                        恢复
+                      </Button>
                     )}
                     {view.status !== 'broken' &&
                       dataset &&
@@ -795,7 +707,7 @@ export default function LogWorkspace() {
 
         {selectedMeta && (
           <>
-            <div className={styles.header}>
+            <div className={styles.header} style={{flexWrap: 'wrap'}}>
               <div>
                 <div className={styles.title}>{selectedMeta.name}</div>
                 <div className={styles.subtitle}>
@@ -807,7 +719,7 @@ export default function LogWorkspace() {
                   {totalNull > 0 || totalBad > 0 ? ` · 空 ${totalNull} / 坏 ${totalBad}` : ''}
                 </div>
               </div>
-              <Space>
+              <Space wrap>
                 <Segmented
                   size="small"
                   value={mode}
@@ -878,12 +790,6 @@ export default function LogWorkspace() {
               </Space>
             </div>
 
-            {selectedRuntime?.integrityError && (
-              <Alert type="error" showIcon message={selectedRuntime.integrityError} />
-            )}
-            {selectedRuntime?.error && (
-              <Alert type="error" showIcon message={selectedRuntime.error} />
-            )}
             {loadError && <Alert type="error" showIcon message={loadError} />}
             {selectedRuntime?.driftWarning && (
               <Alert type="warning" showIcon message={selectedRuntime.driftWarning} />
@@ -926,7 +832,7 @@ export default function LogWorkspace() {
                       chartType={query.chartType}
                       timeUnit={query.timeBucketUnit === 'raw' ? undefined : query.timeBucketUnit}
                     />
-                    <div className={styles.saveBar}>
+                    <div className={styles.saveBar} style={{flexWrap: 'wrap'}}>
                       <Input
                         size="small"
                         style={{ width: 220 }}
@@ -939,7 +845,9 @@ export default function LogWorkspace() {
                         保存视图
                       </Button>
                       <span className={styles.saveHint}>
-                        {selectedMeta?.timeZone && selectedMeta.timeZone + ' · '}筛选后 {aggregation.result.filteredRows} 行 · 共{' '}
+                        {selectedMeta?.timeZone && selectedMeta.timeZone + ' · '}
+                        原始 {aggregation.result.totalRows} 行 → 筛选后 {aggregation.result.filteredRows} 行 ·
+                        排除 {aggregation.result.totalRows - aggregation.result.filteredRows} 行 · 显示{' '}
                         {aggregation.result.rows.length} 组
                         {aggregation.result.truncated ? '（已截断）' : ''}
                       </span>

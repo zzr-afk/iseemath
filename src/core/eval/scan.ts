@@ -1,5 +1,5 @@
 import type { Project } from '@/core/model/types';
-import { evaluateProject } from './projectEval';
+import { prepareEvaluation } from './projectEval';
 
 export interface ScanOptions {
   input: string;
@@ -23,7 +23,7 @@ export interface ScanResult {
 export function scanProject(project: Project, options: ScanOptions): ScanResult {
   const { input, outputs, from, to, step } = options;
   const node = project.nodes[input];
-  if (node?.kind !== 'variable' || node.variableKind !== 'constant') throw Error('请选择输入常量');
+  if (node?.kind !== 'variable' || node.variableKind !== 'constant' || node.observation || !Number.isFinite(node.value)) throw Error('请选择输入常量');
   if (!outputs.length || outputs.length > 6) throw Error('请选择 1 至 6 个输出公式');
   if (![from, to, step].every(Number.isFinite) || step <= 0 || to < from) {
     throw Error('起点不能大于终点，步长须为正数');
@@ -31,12 +31,10 @@ export function scanProject(project: Project, options: ScanOptions): ScanResult 
   const intervals = (to - from) / step;
   const count = Math.floor(intervals + 8 * Number.EPSILON * Math.max(1, intervals)) + 1;
   if (count > 501 || from + step === from) throw Error('最多 501 个采样点，请增大步长');
-  // Only replace one input in a private node map. Never patch the editor or undo history.
   const source = node;
-  const scratch = { ...project, nodes: { ...project.nodes } };
+  const compiled = prepareEvaluation(project);
   function sample(x: number): Sample {
-    scratch.nodes[input] = { ...source, value: x };
-    const r = evaluateProject(scratch);
+    const r = compiled.run({id: input, value: x});
     const values = outputs.map(id => {
       const output = project.nodes[id];
       const y = r.values[id];
@@ -48,7 +46,7 @@ export function scanProject(project: Project, options: ScanOptions): ScanResult 
     });
     return {x, values, crossings: []};
   }
-  const base = sample(node.value ?? 0);
+  const base = sample(node.value!);
   const rows: Sample[] = [];
   for (let i = 0; i < count; i++) {
     const x = i === 0 ? from : Number((from + i * step).toPrecision(15));

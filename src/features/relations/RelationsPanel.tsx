@@ -403,7 +403,9 @@ function RelationRowView({
             ) : null}
           </>
         ) : (
-          <div className={styles.constantCell}>
+          node.observation ? <div className={styles.sourceLine}>
+            观测快照 · {node.observation.datasetName ?? node.observation.datasetId} · {node.observation.validCount} 个有效样本
+          </div> : <div className={styles.constantCell}>
             <ConstantValueInput
               value={node.value ?? 0}
               disabled={readOnly}
@@ -498,7 +500,7 @@ export default function RelationsPanel() {
   }, [rows, search]);
 
   const formulaCount = rows.filter((row) => row.node.variableKind === 'formula').length;
-  const inputCount = rows.length - formulaCount;
+  const inputCount = rows.filter(row => !row.node.observation && row.node.variableKind === 'constant').length;
 
   useEffect(() => {
     if (!focusedRelationId) return;
@@ -543,6 +545,7 @@ export default function RelationsPanel() {
 
   function freezeRelation(node: VariableNode) {
     const current = values[node.id];
+    if (!Number.isFinite(current)) return void message.warning('当前结果无效，无法冻结为常量');
     updateRow(node.id, '删除关系', {
       variableKind: 'constant',
       value: typeof current === 'number' && Number.isFinite(current) ? current : 0,

@@ -86,9 +86,9 @@ export function buildDependencyGraph(project: Project): DependencyGraph {
     const missing: string[] = [];
     for (const name of names) {
       if (BUILTIN_FUNCTIONS.has(name)) continue;
-      const target = resolveFormulaName(name, variables);
+      const target = byName.get(name.toLocaleLowerCase());
       if (target) {
-        deps.add(target.id);
+        deps.add(target);
       } else {
         missing.push(name);
       }

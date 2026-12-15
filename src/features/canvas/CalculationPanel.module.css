@@ -1,0 +1,18 @@
+.body { padding: 17px; font-size:13px; overflow-wrap:anywhere; }
+.body h3 { font-size:18px; margin:10px 0 0; }
+.body h4 { font-size:12px; color:var(--text-secondary); font-weight:500; margin:0 0 7px; }
+.body p { font-size:12px; line-height:1.7; color:var(--text-secondary); }
+.body .warning { color:var(--warning); }
+.total { font-variant-numeric:tabular-nums; color:var(--text-secondary); margin-bottom:12px; }
+.total strong { font-size:27px; color:#80e6d2; font-weight:600; }
+.total small { font-size:17px; }
+.formula { background:var(--bg-canvas); color:#bbddff; padding:10px 12px; border-radius:7px; font-family:Consolas,monospace; margin:10px 0; }
+.body section { margin:16px 0; }
+.info,.row,.step { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.info { font-size:12px; color:var(--accent); }
+.row { width:100%; background:var(--bg-elevated); font-size:12px; color:var(--text-primary); cursor:pointer; border:0; padding:6px 10px; margin:3px 0; border-radius:5px; text-align:left; }
+.row:hover { background:var(--accent-soft); }
+.row strong,.step b { font-family:Consolas,monospace; font-weight:500; color:var(--accent); }
+.row small { color:#ccbaff; }
+.step { padding:5px 0; border-bottom:1px solid var(--border-subtle); font-family:Consolas,monospace; }
+.step b { color:#80e6d2; min-width:fit-content }

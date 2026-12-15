@@ -1,6 +1,6 @@
 import { FormulaError, type Expr } from '@/core/formula/ast';
 import { evaluateNumber, type Value } from '@/core/formula/evaluator';
-import { buildDependencyGraph, resolveFormulaName } from '@/core/graph/dependency';
+import { buildDependencyGraph } from '@/core/graph/dependency';
 import { findCycles, topologicalOrder } from '@/core/graph/cycle';
 import type {
   CurveData,
@@ -76,7 +76,18 @@ export function tableValue(table: TableData, key: Value, columnName: Value): num
   return numericRows[numericRows.length - 1]!.value;
 }
 
-export function evaluateProject(project: Project): ProjectEvaluation {
+export interface EvaluationTrace {
+  nodeId: NodeId;
+  read?: (id: NodeId) => void;
+  visit: (expression: Expr, value: Value) => void;
+}
+
+export function evaluateProject(project: Project, trace?: EvaluationTrace): ProjectEvaluation {
+  return prepareEvaluation(project).run(undefined, trace);
+}
+
+/** Compile references and evaluation order once for an immutable model or a parameter sweep. */
+export function prepareEvaluation(project: Project) {
   const variables = Object.values(project.nodes).filter(
     (node): node is VariableNode => node.kind === 'variable',
   );
@@ -85,83 +96,89 @@ export function evaluateProject(project: Project): ProjectEvaluation {
   const { cycles, inCycle } = findCycles(graph.dependencies);
   const { order, cyclic } = topologicalOrder(nodeIds, graph.dependencies);
 
-  const values: Record<NodeId, number | undefined> = {};
-  const errors: Record<NodeId, string | undefined> = {};
   const byId = new Map(variables.map((node) => [node.id, node]));
+  const dependencyEdges = Array.from(graph.dependencies).flatMap(([target, sources]) =>
+    sources.map(source => ({ source, target })));
+  return { graph, run };
 
-  for (const nodeId of cyclic) {
-    errors[nodeId] = inCycle.has(nodeId) ? '循环引用' : '上游存在循环引用，暂时无法计算';
-  }
+  function run(override?: {id: string; value: number}, trace?: EvaluationTrace): ProjectEvaluation {
+    const values: ProjectEvaluation['values'] = Object.create(null);
+    const errors: ProjectEvaluation['errors'] = Object.create(null);
 
-  function getByName(name: string): number | undefined {
-    const target = resolveFormulaName(name, variables);
-    return target ? values[target.id] : undefined;
-  }
+    for (const nodeId of cyclic) {
+      errors[nodeId] = inCycle.has(nodeId) ? '循环引用' : '上游存在循环引用，暂时无法计算';
+    }
 
-  function callUser(name: string, args: Value[]): number {
-    const target = resolveFormulaName(name, variables);
-    if (!target) throw new FormulaError(`未知函数：${name}`, 0, 'UNKNOWN_FUNCTION');
-    if (target.variableKind === 'curve') {
-      if (!target.curve) throw new Error('曲线数据缺失');
-      if (args.length !== 1 || typeof args[0] !== 'number') {
-        throw new Error(`曲线 ${name} 需要 1 个数值参数`);
+    function getByName(name: string): number | undefined {
+      const target = byId.get(graph.byName.get(name.toLocaleLowerCase()) ?? '');
+      if (target && trace?.nodeId === computing) trace?.read?.(target.id);
+      return target ? values[target.id] : undefined;
+    }
+
+    function callUser(name: string, args: Value[]): number {
+      const target = byId.get(graph.byName.get(name.toLocaleLowerCase()) ?? '');
+      if (target && trace?.nodeId === computing) trace?.read?.(target.id);
+      if (!target) throw new FormulaError(`未知函数：${name}`, 0, 'UNKNOWN_FUNCTION');
+      if (target.variableKind === 'curve') {
+        if (!target.curve) throw new Error('曲线数据缺失');
+        if (args.length !== 1 || typeof args[0] !== 'number') {
+          throw new Error(`曲线 ${name} 需要 1 个数值参数`);
+        }
+        return curveValue(target.curve, args[0]);
       }
-      return curveValue(target.curve, args[0]);
-    }
-    if (target.variableKind === 'table') {
-      if (!target.table) throw new Error('表格数据缺失');
-      if (args.length !== 2) throw new Error(`表格 ${name} 需要 2 个参数`);
-      return tableValue(target.table, args[0]!, args[1]!);
-    }
-    throw new Error(`${name} 不是可调用对象`);
-  }
-
-  for (const nodeId of order) {
-    const node = byId.get(nodeId);
-    if (!node) continue;
-    if (errors[nodeId]) continue;
-
-    if (node.variableKind === 'constant') {
-      values[nodeId] = node.value ?? 0;
-      continue;
+      if (target.variableKind === 'table') {
+        if (!target.table) throw new Error('表格数据缺失');
+        if (args.length !== 2) throw new Error(`表格 ${name} 需要 2 个参数`);
+        return tableValue(target.table, args[0]!, args[1]!);
+      }
+      throw new Error(`${name} 不是可调用对象`);
     }
 
-    if (node.variableKind === 'curve' || node.variableKind === 'table') {
-      values[nodeId] = undefined;
-      continue;
-    }
+    let computing = '';
+    for (const nodeId of order) {
+      computing = nodeId;
+      const node = byId.get(nodeId);
+      if (!node) continue;
+      if (errors[nodeId]) continue;
 
-    const parsed = graph.parsed.get(nodeId);
-    if (!parsed || !parsed.ast) {
-      errors[nodeId] = parsed?.error?.message ?? '公式为空';
-      continue;
-    }
-    const unresolved = graph.unresolved.get(nodeId);
-    if (unresolved && unresolved.length > 0) {
-      errors[nodeId] = `未知变量：${unresolved.join('、')}`;
-      continue;
-    }
+      if (node.variableKind === 'constant') {
+        const value = override?.id === nodeId && !node.observation ? override.value : node.value;
+        if (typeof value === 'number' && Number.isFinite(value)) values[nodeId] = value;
+        else errors[nodeId] = '常量缺少有效数值';
+        continue;
+      }
 
-    try {
-      values[nodeId] = evaluateNumber(parsed.ast as Expr, {
-        getVariable: getByName,
-        callUser,
-      });
-    } catch (error) {
-      if (error instanceof FormulaError) {
-        errors[nodeId] = error.message;
-      } else {
-        errors[nodeId] = error instanceof Error ? error.message : String(error);
+      if (node.variableKind === 'curve' || node.variableKind === 'table') {
+        values[nodeId] = undefined;
+        continue;
+      }
+
+      const parsed = graph.parsed.get(nodeId);
+      if (!parsed || !parsed.ast) {
+        errors[nodeId] = parsed?.error?.message ?? '公式为空';
+        continue;
+      }
+      const unresolved = graph.unresolved.get(nodeId);
+      if (unresolved && unresolved.length > 0) {
+        errors[nodeId] = `未知变量：${unresolved.join('、')}`;
+        continue;
+      }
+
+      try {
+        values[nodeId] = evaluateNumber(parsed.ast as Expr, {
+          getVariable: getByName,
+          trace: trace?.nodeId === nodeId ? trace.visit : undefined,
+          callUser,
+        });
+      } catch (error) {
+        if (error instanceof FormulaError) {
+          errors[nodeId] = error.message;
+        } else {
+          errors[nodeId] = error instanceof Error ? error.message : String(error);
+        }
       }
     }
-  }
 
-  const dependencyEdges: { source: NodeId; target: NodeId }[] = [];
-  for (const [target, sources] of graph.dependencies) {
-    for (const source of sources) {
-      dependencyEdges.push({ source, target });
-    }
+    return { values, errors, dependencyEdges, cycles };
   }
-
-  return { values, errors, dependencyEdges, cycles };
 }

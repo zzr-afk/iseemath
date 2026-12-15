@@ -35,6 +35,10 @@ export async function scanDatasetsOnStartup(): Promise<void> {
     } catch {
       present = false;
     }
+    const active = useProjectStore.getState();
+    if (active.project.id !== project.id || active.readOnly) return;
+    const latest = active.project.datasets.find(item => item.id === dataset.id);
+    if (latest?.blobKey !== dataset.blobKey || latest?.dataUnavailable) continue;
     if (!present) {
       runtime.removeDatasetRuntime(dataset.id);
       if (!dataset.dataUnavailable) {
@@ -48,6 +52,7 @@ export async function scanDatasetsOnStartup(): Promise<void> {
       }
       continue;
     }
+    if (useRuntimeStore.getState().datasetRuntime[dataset.id]) continue;
     runtime.setDatasetRuntime(dataset.id, {
       blobPresent: true,
       rowsLoaded: false,

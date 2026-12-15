@@ -2,9 +2,11 @@ import { create } from 'zustand';
 import type { NodeId } from '@/core/model/types';
 
 export type EdgeFilter = 'all' | 'hierarchy' | 'dependency' | 'influence';
-export type WorkspaceTab = 'canvas' | 'data' | 'relations' | 'logs' | 'compare';
+export type WorkspaceTab = 'canvas' | 'data' | 'relations' | 'logs' | 'compare' | 'review' | 'research';
 
 export interface UiStore {
+  focusedResearchId: string | null;
+  focusResearch: (id: string | null) => void;
   selectedNodeIds: NodeId[];
   selectedBundleId: string | null;
   activeTab: WorkspaceTab;
@@ -31,6 +33,10 @@ export const useUiStore = create<UiStore>((set) => ({
   selectedNodeIds: [],
   selectedBundleId: null,
   activeTab: 'canvas',
+  focusedResearchId: null,
+  focusResearch(id) {
+    set({ activeTab: 'research', focusedResearchId: id });
+  },
   edgeFilter: 'all',
   inspectorOpen: true,
   focusedRelationId: null,

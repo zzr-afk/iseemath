@@ -1,9 +1,12 @@
+import { projectWarnings } from '@/core/model/health';
 import { evaluateProject } from '@/core/eval/projectEval';
 import { computeEvalHash } from '@/core/eval/hash';
-import { lazy, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Tooltip } from 'antd';
 import {
   ApartmentOutlined,
+  ExperimentFilled,
+  DiffOutlined,
   BarChartOutlined,
   UnorderedListOutlined,
   DeploymentUnitOutlined,
@@ -13,6 +16,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { editorOwnsKey } from '@/utils/keyboard';
+import CalculationPanel from '@/features/canvas/CalculationPanel';
 import CanvasWorkspace from '@/features/canvas/CanvasWorkspace';
 import DataListWorkspace from '@/features/list/DataListWorkspace';
 import VariableTree from '@/features/tree/VariableTree';
@@ -27,6 +31,8 @@ import { useViewStore } from '@/stores/viewStore';
 import { useUiStore, type WorkspaceTab } from '@/stores/uiStore';
 import styles from './WorkspaceShell.module.css';
 
+const ReviewWorkspace = lazy(() => import('@/features/review/ReviewWorkspace'));
+const ResearchWorkspace = lazy(() => import('@/features/research/ResearchWorkspace'));
 const LogWorkspace = lazy(() => import('@/features/logs/LogWorkspace'));
 const CompareWorkspace = lazy(() => import('@/features/compare/CompareWorkspace'));
 const RelationsPanel = lazy(() => import('@/features/relations/RelationsPanel'));
@@ -35,7 +41,9 @@ const TABS: { key: WorkspaceTab; label: string; icon: ReactNode }[] = [
   { key: 'data', label: '数据列表', icon: <UnorderedListOutlined /> },
   { key: 'relations', label: '关系结构', icon: <DeploymentUnitOutlined /> },
   { key: 'logs', label: '日志分析', icon: <BarChartOutlined /> },
+  { key: 'research', label: '关联研究', icon: <ExperimentFilled /> },
   { key: 'compare', label: '对比分析', icon: <ExperimentOutlined /> },
+  { key: 'review', label: '变更审查', icon: <DiffOutlined /> },
 ];
 
 export default function WorkspaceShell() {
@@ -67,11 +75,22 @@ export default function WorkspaceShell() {
     (node) => node.kind === 'variable' && node.variableKind === 'formula',
   ).length;
   const problemEntries = Object.entries(errors).filter(([, message]) => Boolean(message));
-  const problemCount = problemEntries.length;
+  const warnings = useMemo(() => projectWarnings(project), [project]);
+  const problemCount = problemEntries.length + warnings.length;
+  const observedCount = nodes.filter(node => node.kind === 'variable' && node.observation).length;
+  const freeCount = nodes.filter(node => node.kind === 'variable' && node.variableKind === 'constant' && !node.observation).length;
+  const [baseline, setBaseline] = useState<{id: string; values: typeof evaluation.values}>();
+  const [pendingReviewId, setPendingReviewId] = useState<string>();
+  const reference = baseline?.id === project.id ? baseline.values : undefined;
+  useEffect(() => {
+    setBaseline(undefined);
+    setPendingReviewId(undefined);
+    useUiStore.setState({selectedNodeIds: [], selectedBundleId: null, focusedRelationId: null, focusedResearchId: null, editingCollectionId: null});
+  }, [project.id]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (editorOwnsKey(event) || readOnly) return;
+      if (editorOwnsKey(event) || readOnly || document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) return;
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'z') {
         event.preventDefault();
@@ -119,7 +138,8 @@ export default function WorkspaceShell() {
   }, [focusedRelationId, relationFocusNonce, setActiveTab]);
 
   const tabCount = (key: WorkspaceTab): string | null => {
-    if (key === 'canvas' || key === 'data') return `${quantityCount} 个量`;
+    if (key === 'research' && project.relations.length) return project.relations.length + ' 条';
+    if (key === 'canvas') return quantityCount + ' 个量';
     if (key === 'relations') return `${relationCount} 条关系`;
     if (key === 'logs') return project.datasets.length > 0 ? `${project.datasets.length} 个数据集` : null;
     return null;
@@ -130,7 +150,7 @@ export default function WorkspaceShell() {
       <div className={styles.page}>
         <header className={styles.topbar}>
           <div className={styles.brand}>
-            <span className={styles.brandMark}>i</span>
+            <span className={styles.brandMark} aria-hidden="true">∑</span>
             <div>
               <h1>iseemath</h1>
             </div>
@@ -162,11 +182,11 @@ export default function WorkspaceShell() {
             <button
               type="button"
               className={`${styles.problemPill} ${problemCount > 0 ? styles.problemPillBad : ''}`}
-              title={problemCount > 0 ? '查看问题' : '模型正常'}
+              title={problemCount > 0 ? '查看问题' : '标量通过'}
               onClick={() => setActiveTab('relations')}
             >
               {problemCount > 0 ? <WarningOutlined /> : <span className={styles.okDot} />}
-              {problemCount > 0 ? `${problemCount} 个问题` : '模型正常'}
+              {problemCount > 0 ? `${problemCount} 个问题` : '标量通过'}
             </button>
           </div>
         </header>
@@ -209,50 +229,28 @@ export default function WorkspaceShell() {
                     <h2>建模画布</h2>
                   </div>
                   <div className={styles.panelActions}>
-                    <span className={styles.badge}>{quantityCount} 个量</span>
-                    <span className={styles.badge}>{relationCount} 条关系</span>
-                    <Button size="small" onClick={() => setActiveTab('relations')}>
-                      写关系
-                    </Button>
+                    <span className={styles.badge}>输入 {freeCount}</span>
+                    <span className={styles.badge}>派生 {relationCount}</span>
+                    <span className={styles.badge}>观测 {observedCount}</span>
+                    <Button size="small" onClick={() => setActiveTab('research')}>研究关联</Button>
+                    <Button type="primary" size="small" onClick={() => setActiveTab('review')}>审查修改</Button>
                   </div>
                 </div>
-                <div className={styles.canvasStage}>
-                  <CanvasWorkspace key={project.id} evaluation={evaluation} />
-                </div>
-              </section>
-
-              <div className={styles.gridTwo}>
-                <section className={styles.panel}>
-                  <div className={styles.panelHead}>
-                    <div>
-                      <h2>变量</h2>
-                    </div>
+                <div className={styles.modelGrid}>
+                  <div className={styles.canvasStage}>
+                    <CanvasWorkspace key={project.id} evaluation={evaluation} reference={reference}
+                      onBaseline={enabled => setBaseline(enabled ? {id: project.id, values: evaluation.values} : undefined)} />
                   </div>
-                  <div className={styles.panelBody}>
-                    <VariableTree />
-                  </div>
-                </section>
-
-                <section className={styles.panel}>
-                  <div className={styles.panelHead}>
-                    <div>
-                      <h2>折叠包</h2>
-                    </div>
-                  </div>
-                  <div className={styles.panelBody}>
-                    <BundlePanel />
-                  </div>
-                </section>
-              </div>
-
-              <section className={styles.panel}>
-                <div className={styles.panelHead}>
-                  <div>
-                    <h2>属性</h2>
-                  </div>
-                </div>
-                <div className={`${styles.panelBody} ${styles.inspectorBody}`}>
-                  <InspectorPanel />
+                  <aside className={styles.modelSidebar}>
+                    <CalculationPanel project={project} evaluation={evaluation} reference={reference} />
+                    {(selectedNodeIds.length > 0 || selectedBundleId) && <details key={selectedNodeIds.join(',') || selectedBundleId}
+                      open={!!selectedBundleId || selectedNodeIds.length !== 1 || project.nodes[selectedNodeIds[0]!]?.kind !== 'variable'}>
+                      <summary>编辑属性</summary>
+                      <InspectorPanel />
+                    </details>}
+                    <details><summary>变量与分组</summary><VariableTree /></details>
+                    <details><summary>折叠包 · {project.bundles.length}</summary><BundlePanel /></details>
+                  </aside>
                 </div>
               </section>
 
@@ -285,7 +283,7 @@ export default function WorkspaceShell() {
                   <div className={styles.panelActions}>
                     <span className={styles.badge}>{relationCount} 条关系</span>
                     <span className={styles.badge}>
-                      {quantityCount - relationCount} 个自由输入
+                      {freeCount} 个输入 · {observedCount} 个观测
                     </span>
                   </div>
                 </div>
@@ -302,9 +300,16 @@ export default function WorkspaceShell() {
                   <span className={styles.badge}>{problemCount} 个</span>
                 </div>
                 {problemCount === 0 ? (
-                  <div className={styles.emptyNote}>没有发现公式或结构问题。</div>
+                  <div className={styles.emptyNote}>标量求值通过。数据表的逐行检查可在表内运行。</div>
                 ) : (
                   <ul className={styles.problemList}>
+                    {warnings.map((item, i) => <li key={'warning-' + i}>
+                      <button type="button" onClick={() => {
+                        if (item.table) useUiStore.getState().setEditingCollectionId(item.table);
+                        else if (item.relation) useUiStore.getState().focusResearch(item.relation);
+                        else setActiveTab('logs');
+                      }}>{item.message}</button>
+                    </li>)}
                     {problemEntries.map(([nodeId, message]) => {
                       const node = project.nodes[nodeId];
                       return (
@@ -341,6 +346,12 @@ export default function WorkspaceShell() {
             </section>
           )}
 
+          {activeTab === 'research' && <section className={styles.panel}><ResearchWorkspace key={project.id} /></section>}
+          {(activeTab === 'review' || pendingReviewId === project.id) && (
+            <section className={styles.panel} style={activeTab === 'review' ? undefined : {display: 'none'}}>
+              <ReviewWorkspace key={project.id} onPendingChange={setPendingReviewId} />
+            </section>
+          )}
           {activeTab === 'compare' && (
             <section className={styles.panel}>
               <CompareWorkspace key={project.id} project={project} />

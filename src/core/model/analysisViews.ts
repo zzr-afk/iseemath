@@ -65,3 +65,17 @@ export function expectedViewSchemaHash(
 ): string {
   return computeSchemaHash(dataset.columns, viewReferencedColumnIds(view));
 }
+
+/** Restore the saved definition only when every referenced column still matches. */
+export function restoreAnalysisView(project: Project, id: string): void {
+  const view = project.views.find(candidate => candidate.id === id);
+  if (!view) throw Error('分析视图不存在');
+  if (view.status !== 'broken') return;
+  const verdict = validateAnalysisView(project, view);
+  if (verdict.broken) throw Error(verdict.reason);
+  const dataset = project.datasets.find(item => item.id === view.datasetId);
+  if (!dataset?.blobKey) throw Error('请先替换数据源');
+  view.status = 'active';
+  delete view.brokenReason;
+  view.updatedAt = project.updatedAt = Date.now();
+}

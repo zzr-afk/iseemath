@@ -48,6 +48,13 @@ const variableNodeSchema = nodeBaseSchema.extend({
   kind: z.literal('variable'),
   variableKind: z.enum(['constant', 'formula', 'curve', 'table']),
   role: z.enum(['input', 'intermediate', 'output']),
+  observation: z.object({
+    datasetId: z.string().min(1), datasetHash: z.string().min(1), datasetName: z.string().optional(),
+    columnId: z.string().min(1), divisorColumnId: z.string().optional(),
+    pairedColumnId: z.string().optional(), pairedDivisorColumnId: z.string().optional(),
+    metric: z.enum(['avg','median','p90','min','max','sum']),
+    validCount: z.number().int().positive(), totalCount: z.number().int().positive(),
+  }).refine(o => o.validCount <= o.totalCount, '有效样本数超过总行数').optional(),
   unit: z.string().max(32).optional(),
   precision: z.number().int().min(0).max(12).optional(),
   value: z.number().finite().optional(),
@@ -219,6 +226,19 @@ const relationSchema = z.object({
   source: z.string(),
   target: z.string(),
   kind: z.literal('influence'),
+  stage: z.enum(['hypothesis','correlation','fit']).optional(),
+  author: z.string().max(128).optional(),
+  note: z.string().max(2048).optional(),
+  evidence: z.object({
+    datasetId: z.string().min(1), datasetHash: z.string().min(1), datasetName: z.string(),
+    xColumnId: z.string().min(1), divisorColumnId: z.string().optional(), yColumnId: z.string().min(1),
+    xLabel: z.string(), yLabel: z.string(),
+    count: z.number().int().min(2), total: z.number().int().min(2),
+    r: z.number().min(-1).max(1), r2: z.number().min(0).max(1),
+    slope: z.number().finite(), intercept: z.number().finite(),
+    minX: z.number().finite(), maxX: z.number().finite(),
+    createdAt: z.number().int().nonnegative(),
+  }).refine(e => e.count <= e.total && e.minX < e.maxX, '样本数量或取值范围错误').optional(),
   label: z.string().optional(),
 });
 
@@ -234,6 +254,18 @@ const bundleSchema = z.object({
 });
 
 export const projectSchema = z.object({
+  scanPreset: z.object({
+    input: idSchema, outputs: z.array(idSchema).min(1).max(6),
+    from: z.number().finite(), to: z.number().finite(), step: z.number().positive().finite(),
+  }).optional(),
+  reviewHistory: z.array(z.object({
+    id: z.string().min(1), at: z.number().int().nonnegative(),
+    source: z.string().max(160), summary: z.string().max(400),
+    changes: z.array(z.object({
+      nodeId: idSchema, name: z.string().max(128), field: z.string().max(32),
+      before: z.string().max(MAX_FORMULA_LENGTH), after: z.string().max(MAX_FORMULA_LENGTH),
+    })).max(1000),
+  })).max(50).optional(),
   schemaVersion: z.literal(1),
   id: z.string().min(1),
   name: z.string().min(1),

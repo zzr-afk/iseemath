@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildColumnarTable } from '@/core/logs/parse';
 import { createEmptyProject, createVariableNode } from '@/core/model/factories';
 import type { CollectionNode, FieldDef, Project } from '@/core/model/types';
+import { createValidationJob, validationChunks } from './batchValidation';
 import { evaluateCollectionColumns } from './batch';
 
 function makeTable(rows: string[][], header: string[]) {
@@ -150,5 +151,47 @@ describe('collection batch evaluation', () => {
     expect(result.fieldErrors['f-a']).toContain('非数值字段');
     expect(result.fields['f-b']!.errorRows).toBe(1);
     expect(result.fields['f-b']!.firstError?.message).toContain('未知变量');
+  });
+
+  it('evaluates reverse display order with input fields last', () => {
+    const project = createEmptyProject();
+    const table = makeTable([['10'], ['12']], ['hp']);
+    const node = makeCollection(project, table, [
+      derivedField('b', 'B', 'A + 1'),
+      derivedField('a', 'A', 'hp * 2'),
+      inputField('hp', 'HP', 0, table),
+    ]);
+    const result = evaluateCollectionColumns(project, node, table);
+    expect(result.order).toEqual(['a', 'b']);
+    expect([...result.fields.b!.values]).toEqual([21, 25]);
+    expect(result.errorRows).toBe(0);
+    expect(node.fields.map(field => field.id)).toEqual(['b', 'a', 'hp']);
+  });
+
+  it('validates every chunk, counting failed rows once and preserving row numbers', () => {
+    const project = createEmptyProject();
+    const rows = Array.from({ length: 16400 }, () => ['5', 'other']);
+    rows[50]![0] = '0';
+    rows[16390]![0] = 'oops';
+    rows[16399]![0] = '';
+    const table = buildColumnarTable([['hp', 'unused'], ...rows], { types: { 0: 'number' } });
+    const node = makeCollection(project, table, [
+      inputField('hp', 'HP', 0, table),
+      derivedField('rate', 'Rate', '10 / HP'),
+      derivedField('out', 'Out', 'Rate * 5'),
+    ]);
+    const chunks = validationChunks(node, table);
+    const verify = createValidationJob(project, node);
+    const first = chunks(0);
+    expect(first.columns).toHaveLength(1);
+    expect(first.vectors[0]!.badCount).toBe(0);
+    const progress = verify(first);
+    expect(progress.rows).toBeLessThan(table.rowCount);
+    const full = verify(chunks(progress.rows));
+    expect(full.rows).toBe(16400);
+    expect(full.errorRows).toBe(3);
+    expect(full.fields[0]).toMatchObject({ valid: 16398, bad: 1, empty: 1, first: { row: 16391 } });
+    expect(full.fields[1]).toMatchObject({ valid: 16397, failures: 3, first: { row: 51, reason: '除零' } });
+    expect(full.fields[2]?.failures).toBe(3);
   });
 });

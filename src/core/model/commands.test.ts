@@ -54,6 +54,7 @@ describe('influence relations', () => {
     expect(() => addInfluence(project, a.id, a.id)).toThrow('不能连接自身');
     addInfluence(project, a.id, b.id);
     expect(() => addInfluence(project, a.id, b.id)).toThrow('影响关系已存在');
+    expect(() => addInfluence(project, b.id, a.id)).toThrow('影响关系已存在');
   });
 });
 
@@ -186,6 +187,41 @@ describe('setNodeParent', () => {
 });
 
 describe('collection commands', () => {
+  it('renames free field references only within this table, preserving local bindings', () => {
+    const project = createEmptyProject();
+    project.datasets.push(makeDataset('ds1'));
+    const make = (name: string) => createCollectionNode(name, { x: 0, y: 0 }, 'ds1', [
+      { id: 'f', name: 'HP', label: '生命', type: 'number', role: 'input', sourceColumnId: 'c0' },
+      { id: 'd', name: 'D', label: '', type: 'number', role: 'derived', formula: 'let HP = hp + 2; HP * 3' },
+      { id: 's', name: 'S', label: '', type: 'number', role: 'derived', formula: 'D + hp' },
+    ]);
+    const table = make('甲');
+    const other = make('乙');
+    addCollectionNode(project, table);
+    addCollectionNode(project, other);
+    updateCollectionField(project, table.id, 'f', { name: '最大生命' });
+    updateCollectionField(project, table.id, 'd', { name: '评分' });
+    expect(table.fields[1]!.formula).toBe('let HP = 最大生命 + 2; HP * 3');
+    expect(table.fields[2]!.formula).toBe('评分 + 最大生命');
+    expect(other.fields[2]!.formula).toBe('D + hp');
+    expect(table.fields[0]!.sourceColumnId).toBe('c0');
+  });
+
+  it('rejects field renames that capture references, without partial writes', () => {
+    const project = createEmptyProject();
+    project.datasets.push(makeDataset('ds1'));
+    const table = createCollectionNode('怪物', { x: 0, y: 0 }, 'ds1', [
+      { id: 'f', name: 'HP', label: '', type: 'number', role: 'input', sourceColumnId: 'c0' },
+      { id: 'a', name: 'A', label: '', type: 'number', role: 'derived', formula: 'hp + 2' },
+      { id: 'b', name: 'B', label: '', type: 'number', role: 'derived', formula: 'let x = 3; HP * x' },
+    ]);
+    addCollectionNode(project, table);
+    expect(() => updateCollectionField(project, table.id, 'f', { name: 'X' })).toThrow('局部量');
+    expect(() => updateCollectionField(project, table.id, 'f', { name: '3-2' })).toThrow('标识符');
+    expect(table.fields[0]!.name).toBe('HP');
+    expect(table.fields[1]!.formula).toBe('hp + 2');
+  });
+
   it('binds a collection to an existing dataset and validates input columns', () => {
     const project = createEmptyProject();
     project.datasets.push(makeDataset('ds1'));

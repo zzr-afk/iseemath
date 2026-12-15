@@ -79,6 +79,18 @@ export default function ProjectMenu() {
       },
     },
     {
+      key: 'tempo-example',
+      label: '从对局节奏示例新建 · 模拟观测',
+      onClick: async () => {
+        try {
+          const { createTempoExample } = await import('@/core/research/tempoExample');
+          await importProjectFromText(JSON.stringify(createTempoExample()));
+          useUiStore.getState().setEdgeFilter('all');
+          useUiStore.getState().setActiveTab('canvas');
+        } catch (err) { message.error(String(err)); }
+      },
+    },
+    {
       key: 'date-template',
       label: '从晨昏之战模板新建',
       disabled: status === 'loading' || status === 'conflict',
@@ -114,9 +126,10 @@ export default function ProjectMenu() {
       onClick: () => { setName(project.name); setDialog('rename'); },
     },
     { type: 'divider' },
+    {key: 'review', label: '比较项目或审查 AI 提案…', onClick: () => useUiStore.getState().setActiveTab('review')},
     {
       key: 'import',
-      label: '导入项目 JSON…',
+      label: '导入为独立项目…',
       onClick: () => fileInput.current?.click(),
     },
     {

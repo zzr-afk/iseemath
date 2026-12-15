@@ -76,6 +76,9 @@ function checkNames(nodes: AnyNode[], label: string, errors: string[]): void {
 export function validateProject(project: Project): string[] {
   const errors: string[] = [];
   const nodes = Object.values(project.nodes);
+  for (const [key, node] of Object.entries(project.nodes)) {
+    if (key !== node.id) errors.push('节点键与 ID 不一致 · ' + key + ' / ' + node.id);
+  }
 
   checkNames(nodes.filter((node) => node.kind === 'variable'), '变量', errors);
   checkNames(nodes.filter((node) => node.kind === 'group'), '分组', errors);
@@ -90,6 +93,10 @@ export function validateProject(project: Project): string[] {
       }
     }
     if (node.kind === 'variable') {
+      if (node.variableKind === 'constant' && !Number.isFinite(node.value)) {
+        errors.push('常量「' + node.name + '」缺少有效数值，请明确填写，零值写 0');
+      }
+      if (node.observation && node.variableKind !== 'constant') errors.push('观测快照必须是数值常量');
       if (!['constant', 'formula', 'curve', 'table'].includes(node.variableKind)) {
         errors.push(`变量「${node.label}」的类型无效`);
       }
@@ -111,6 +118,10 @@ export function validateProject(project: Project): string[] {
 
   const relationIds = new Set<string>();
   for (const relation of project.relations) {
+    if (relation.source === relation.target) errors.push('隐藏关联不能连接自身');
+    if ((relation.stage === 'fit' || relation.stage === 'correlation') && !relation.evidence) {
+      errors.push('统计关联和拟合关系必须附带样本证据');
+    }
     if (!project.nodes[relation.source]) {
       errors.push(`影响边起点不存在：${relation.source}`);
     }

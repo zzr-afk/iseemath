@@ -50,67 +50,15 @@
   backdrop-filter: blur(8px);
 }
 
-.legend {
-  position: absolute;
-  z-index: 10;
-  top: 12px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: rgba(21, 25, 34, 0.92);
-  backdrop-filter: blur(8px);
+.key {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:8px 12px;
+  border-top:1px solid var(--border-subtle); color:var(--text-secondary); font-size:12px;
 }
-
-.legendItem {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 7px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.legendItem:hover {
-  color: var(--text-primary);
-  background: var(--bg-elevated);
-}
-
-.legendItemActive {
-  color: var(--text-primary);
-  background: var(--accent-soft);
-}
-
-.legendSwatch {
-  width: 14px;
-  height: 2px;
-  border-radius: 1px;
-}
-
-.legendCount {
-  font-size: 10px;
-  opacity: 0.7;
-  font-variant-numeric: tabular-nums;
-}
-
-.hint {
-  position: absolute;
-  z-index: 10;
-  left: 12px;
-  bottom: 12px;
-  color: var(--text-muted);
-  font-size: 11px;
-  background: rgba(15, 17, 21, 0.72);
-  padding: 4px 8px;
-  border-radius: 6px;
-}
+.key b { color:var(--dependency); font-size:16px; }
+.key button { color:#ceb6ff; background:none; border:0; cursor:pointer; padding:0; font-size:12px; }
+.key button b { color:#bd98ff; }
+.key small { margin-left:auto; font-size:11px; }
+@media(max-width:700px){.key small{display:none}}
 
 .empty {
   position: absolute;
@@ -125,12 +73,13 @@
 }
 
 .toolbar { flex-wrap: wrap; max-width: calc(100% - 24px); }
-@media (max-width: 1140px) { .legend { display: none; } }
+
 
 .wrapper { display:flex; flex-direction:column; }
-.toolbar { position:relative; left:auto; top:auto; align-self:flex-start; margin:8px 12px; }
+.toolbar { position:relative; left:auto; top:auto; align-self:stretch; padding:9px; border-radius:0; border-width:0 0 1px; background:#111c28; max-width:100%; }
+.toolbar :global(.ant-segmented){ margin-left:auto; }
 .wrapper :global(.react-flow) { flex:1; min-height:0; }
-.hint { position:static; align-self:center; pointer-events:none; }
+
 
 @media(max-width:640px){
   .toolbar { margin:5px; gap:3px; max-width:calc(100% - 10px); padding:3px; }

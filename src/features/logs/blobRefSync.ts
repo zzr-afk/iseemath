@@ -1,3 +1,4 @@
+import { resetDatasetRuntime } from './datasetRuntime';
 import { clearBlobGc, enqueueBlobGc } from '@/platform/storage/blobGc';
 import { useProjectStore, type UndoEntry } from '@/stores/projectStore';
 import type { Project } from '@/core/model/types';
@@ -36,7 +37,11 @@ export function syncBlobReferences(): void {
   const current = collectRefs(project, undoStack, redoStack);
   const previous = lastRefs;
   lastRefs = current;
-  if (!previous || previous.projectId !== current.projectId) return;
+  if (!previous) return;
+  if (previous.projectId !== current.projectId) {
+    resetDatasetRuntime();
+    return;
+  }
 
   for (const [key, datasetId] of previous.keys) {
     if (!current.keys.has(key)) {

@@ -428,7 +428,7 @@ export async function exportCurrentProject(): Promise<void> {
   const envelope = {
     format: 'numlab',
     schemaVersion: 1,
-    appVersion: '0.1.0',
+    appVersion: '0.2.0',
     exportedAt: Date.now(),
     project,
     viewState: useViewStore.getState().viewState,
@@ -442,7 +442,7 @@ export function exportCurrentDraft(): void {
   const envelope = {
     format: 'numlab',
     schemaVersion: 1,
-    appVersion: '0.1.0',
+    appVersion: '0.2.0',
     exportedAt: Date.now(),
     project,
     viewState: useViewStore.getState().viewState,

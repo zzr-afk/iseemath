@@ -4,8 +4,9 @@ import {
   now,
   removeNode,
 } from './factories';
+import { BUILTIN_FUNCTIONS } from '@/core/graph/dependency';
 import { renameFreeIdentifiers } from '@/core/formula/rename';
-import { wouldCreateHierarchyCycle } from './invariants';
+import { isValidIdentifier, wouldCreateHierarchyCycle } from './invariants';
 import {
   findFieldConflictForVariable,
   findFieldNameConflict,
@@ -81,13 +82,32 @@ export function updateCollectionField(
   const node = requireCollection(project, collectionId);
   const field = node.fields.find((candidate) => candidate.id === fieldId);
   if (!field) throw new CommandError('字段不存在');
-  if (patch.name !== undefined && patch.name !== field.name) {
-    const conflict = findFieldNameConflict(project, collectionId, patch.name, fieldId);
-    if (conflict) throw new CommandError(conflict);
-  }
   const nextRole = patch.role ?? field.role;
   if (nextRole === 'derived' && (patch.type ?? field.type) !== 'number') {
     throw new CommandError('派生列只能输出数值');
+  }
+  if (patch.name !== undefined && patch.name !== field.name) {
+    const name = patch.name;
+    if (!isValidIdentifier(name) || ['and', 'or', 'let'].includes(name)) {
+      throw new CommandError('字段名必须是合法的公式标识符');
+    }
+    const conflict = findFieldNameConflict(project, collectionId, name, fieldId);
+    if (conflict) throw new CommandError(conflict);
+
+    // Validate every rewrite before touching the table. A round trip catches
+    // local capture (e.g. replacing HP with a in "let a = 1; HP + a").
+    const rewrites = new Map<FieldDef, string>();
+    for (const dependent of node.fields) {
+      if (dependent.role !== 'derived' || !dependent.formula) continue;
+      const text = dependent.formula;
+      const next = renameFreeIdentifiers(text, field.name, name);
+      if (next === null || next === text) continue;
+      if (renameFreeIdentifiers(next, name, field.name) !== renameFreeIdentifiers(text, field.name, field.name)) {
+        throw new CommandError(`新字段名会改变「${dependent.name}」中的引用，请检查局部量或选用其他名称`);
+      }
+      rewrites.set(dependent, next);
+    }
+    for (const [dependent, formula] of rewrites) dependent.formula = formula;
   }
   Object.assign(field, patch, { missing: undefined });
   node.updatedAt = now();
@@ -137,32 +157,35 @@ function renameVariableReferences(
 ): void {
   const oldName = node.name;
   if (oldName === newName) return;
-
-  for (const candidate of Object.values(project.nodes)) {
-    if (candidate.kind === 'variable') {
-      if (candidate.variableKind !== 'formula' || !candidate.formula) continue;
-      const next = renameFreeIdentifiers(candidate.formula, oldName, newName);
-      if (next !== null && next !== candidate.formula) {
-        candidate.formula = next;
-        candidate.updatedAt = now();
-      }
-      continue;
+  const changes: Array<() => void> = [];
+  function plan(target: VariableNode | FieldDef, owner: AnyNode, boundNames?: string[]) {
+    const text = target.formula;
+    if (!text) return;
+    const options = { boundNames };
+    const next = renameFreeIdentifiers(text, oldName, newName, options);
+    if (next === null || next === text) return;
+    // A local let binding may silently capture the new name. Check all rewrites
+    // before applying any, including those in row formulas.
+    if (renameFreeIdentifiers(next, newName, oldName, options) !==
+        renameFreeIdentifiers(text, oldName, oldName, options)) {
+      throw new CommandError('新名称会改变「' + target.name + '」中的引用，请检查局部量或选用其他名称');
     }
-    if (candidate.kind !== 'collection') continue;
-    const boundNames = candidate.fields.map((field) => field.name);
-    let changed = false;
-    for (const field of candidate.fields) {
-      if (field.role !== 'derived' || !field.formula) continue;
-      const next = renameFreeIdentifiers(field.formula, oldName, newName, {
-        boundNames,
-      });
-      if (next !== null && next !== field.formula) {
-        field.formula = next;
-        changed = true;
-      }
-    }
-    if (changed) candidate.updatedAt = now();
+    changes.push(() => {
+      target.formula = next;
+      owner.updatedAt = now();
+    });
   }
+  for (const candidate of Object.values(project.nodes)) {
+    if (candidate.kind === 'variable' && candidate.variableKind === 'formula') {
+      plan(candidate, candidate);
+    } else if (candidate.kind === 'collection') {
+      const boundNames = candidate.fields.map(field => field.name);
+      for (const field of candidate.fields) {
+        if (field.role === 'derived') plan(field, candidate, boundNames);
+      }
+    }
+  }
+  for (const apply of changes) apply();
 }
 
 export function updateNode(
@@ -172,7 +195,14 @@ export function updateNode(
 ): void {
   const node = project.nodes[nodeId];
   if (!node) throw new CommandError('节点不存在');
+  if (node.kind === 'variable' && node.observation && ('value' in patch || 'variableKind' in patch || 'formula' in patch)) {
+    throw new CommandError('观测量来自数据快照，请在关联研究中重新取样');
+  }
+  if (patch.name !== undefined && !isValidIdentifier(patch.name)) throw new CommandError('符号名只能由字母、中文、数字和下划线组成，不能以数字开头');
   if (patch.name !== undefined && node.kind === 'variable') {
+    if (BUILTIN_FUNCTIONS.has(patch.name) || ['true','false','PI','E','and','or','let'].includes(patch.name)) {
+      throw new CommandError('该名称为公式保留字');
+    }
     const conflict = findFieldConflictForVariable(project, patch.name);
     if (conflict) throw new CommandError(conflict);
     if (patch.name !== node.name) renameVariableReferences(project, node, patch.name);
@@ -221,6 +251,7 @@ export function deleteNode(project: Project, nodeId: NodeId): void {
     project.tombstones.sort((a, b) => a.deletedAt - b.deletedAt);
     project.tombstones = project.tombstones.slice(project.tombstones.length - 500);
   }
+  if (project.scanPreset?.input === nodeId || project.scanPreset?.outputs.includes(nodeId)) delete project.scanPreset;
   removeNode(project, nodeId);
   for (const childId of directChildren) {
     const child = project.nodes[childId];
@@ -238,8 +269,8 @@ export function addInfluence(project: Project, source: NodeId, target: NodeId): 
     project.relations.some(
       (relation) =>
         relation.kind === 'influence' &&
-        relation.source === source &&
-        relation.target === target,
+        ((relation.source === source && relation.target === target) ||
+         (relation.source === target && relation.target === source)),
     )
   ) {
     throw new CommandError('影响关系已存在');

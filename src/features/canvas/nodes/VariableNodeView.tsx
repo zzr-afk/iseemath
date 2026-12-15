@@ -11,12 +11,14 @@ export interface VariableNodeData extends Record<string, unknown> {
   valueText: string;
   error?: string;
   selected?: boolean;
-  /** Free input: drawn as a dashed "source" node, like the dependency graph. */
+  observation?: boolean;
+  formula?: string;
+  delta?: string;
   source?: boolean;
   compact?: boolean;
   output?: boolean;
   inputValue?: number;
-  /** Only non-scalar cards (data tables) carry a badge; every quantity looks the same. */
+  category?: string;
   badge?: string;
 }
 
@@ -41,7 +43,7 @@ function EditableNumber({id, value, label}: {id: string; value: number; label: s
       if (!Number.isFinite(next) || next === value) return;
       useProjectStore.getState().runCommand('修改输入值', project => {
         const v = project.nodes[id];
-        if (v?.kind === 'variable' && v.variableKind === 'constant') updateNode(project,id,{value:next});
+        if (v?.kind === 'variable' && v.variableKind === 'constant' && !v.observation) updateNode(project,id,{value:next});
       });
     }}
   />;
@@ -53,9 +55,9 @@ function VariableNodeView({ id, data }: NodeProps) {
 
   return (
     <div
-      className={`${styles.node} ${variable.compact ? styles.compact : ''} ${variable.source ? styles.sourceNode : variable.output ? styles.outputNode : ''} ${
+      className={`${styles.node} ${variable.compact ? styles.compact : ''} ${variable.observation ? styles.observation : variable.source ? styles.sourceNode : variable.output ? styles.outputNode : ''} ${
         variable.selected ? styles.selected : ''
-      } ${hasError ? styles.errorNode : ''}`}
+      } ${hasError ? styles.errorNode : ''} ${variable.delta ? styles.changed : ''}`}
     >
       <Handle
         id="h-in"
@@ -82,9 +84,7 @@ function VariableNodeView({ id, data }: NodeProps) {
         <span className={styles.title} title={variable.label}>
           {variable.label}
         </span>
-        {variable.name !== variable.label ? (
-          <span className={styles.symbol}>{variable.name}</span>
-        ) : null}
+        {variable.category && <span className={styles.symbol}>{variable.category}</span>}
       </div>
 
       {hasError ? (
@@ -97,12 +97,12 @@ function VariableNodeView({ id, data }: NodeProps) {
         <div className={styles.value}>{variable.valueText}</div>
       )}
 
-      {variable.badge || variable.unit ? (
-        <div className={styles.meta}>
-          {variable.badge ? <span className={styles.badge}>{variable.badge}</span> : null}
-          {variable.unit ? <span>{variable.unit}</span> : null}
-        </div>
-      ) : null}
+      {(variable.delta || variable.formula || variable.unit || variable.badge) && <div className={styles.meta}>
+        {variable.delta ? <span className={styles.delta}>{variable.delta}</span> :
+          variable.formula ? <span className={styles.formula} title={variable.formula}>{variable.formula}</span> :
+          variable.badge ? <span className={styles.badge}>{variable.badge}</span> : null}
+        {variable.unit && <span className={styles.unit}>{variable.unit}</span>}
+      </div>}
 
       <Handle
         id="dep-out"

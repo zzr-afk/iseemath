@@ -423,6 +423,11 @@ function NodeInspector() {
       setName(node.name);
       return;
     }
+    const old = project.tombstones.some(t => t.nodeId !== node.id && t.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase());
+    if (old && !window.confirm('曾经删除过同名量，原有公式可能会重新引用此对象。确认使用这个符号名？')) {
+      setName(node.name);
+      return;
+    }
     commitNode({ name: trimmed }, '修改变量名');
   }
 
@@ -594,7 +599,7 @@ function NodeInspector() {
         </>
       ) : null}
 
-      {node.kind === 'variable' && node.variableKind === 'constant' ? (
+      {node.kind === 'variable' && node.variableKind === 'constant' && !node.observation ? (
         <>
           <label
             style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginTop: 10 }}
@@ -620,6 +625,12 @@ function NodeInspector() {
         </>
       ) : null}
 
+      <label style={{display:'grid', gap:4, marginTop:10}}>说明
+        <Input.TextArea key={node.id + (node.description ?? '')} defaultValue={node.description} maxLength={4096}
+          autoSize={{minRows: 2, maxRows: 5}} onBlur={e => {
+            if (e.target.value !== (node.description ?? '')) commitNode({description:e.target.value}, '修改说明');
+          }} />
+      </label>
       {node.kind === 'variable' && node.variableKind === 'formula' ? (
         <>
           <label
