@@ -1,0 +1,17 @@
+.control {
+  min-width: 0;
+  margin: 10px 0 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.summary, .actions, .track { display: flex; align-items: center; gap: 6px; }
+.summary { min-height: 24px; flex-wrap: wrap; justify-content: space-between; color: var(--text-secondary); }
+.summary b { color: var(--accent); font-weight: 600; }
+.actions { gap: 2px; margin-left: auto; }
+.track { color: var(--text-secondary); font-size: 12px; margin-top: 6px; }
+.track input {
+  flex: 1; width: 0; min-width: 44px; height: 22px;
+  cursor: pointer; margin: 0 3px; accent-color: var(--accent);
+}
+.track input:disabled { cursor: default; }
+.track input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

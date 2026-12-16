@@ -1,5 +1,7 @@
 import { projectWarnings } from '@/core/model/health';
-import { evaluateProject } from '@/core/eval/projectEval';
+import { prepareEvaluation } from '@/core/eval/projectEval';
+import { rangeAround, scanPoints } from '@/core/eval/scan';
+import ParameterSlider, { type ChartRequest } from '@/features/compare/ParameterSlider';
 import { computeEvalHash } from '@/core/eval/hash';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Tooltip } from 'antd';
@@ -62,7 +64,8 @@ export default function WorkspaceShell() {
   const focusedRelationId = useUiStore((state) => state.focusedRelationId);
   const relationFocusNonce = useUiStore((state) => state.relationFocusNonce);
   const runCommand = useProjectStore((state) => state.runCommand);
-  const evaluation = useMemo(() => evaluateProject(project), [project]);
+  const model = useMemo(() => prepareEvaluation(project), [project]);
+  const evaluation = useMemo(() => model.run(), [model]);
   const errors = evaluation.errors;
   useEffect(() => {
     useRuntimeStore.getState().publishEvaluation(computeEvalHash(project), evaluation.values, evaluation.errors);
@@ -82,6 +85,37 @@ export default function WorkspaceShell() {
   const [baseline, setBaseline] = useState<{id: string; values: typeof evaluation.values}>();
   const [pendingReviewId, setPendingReviewId] = useState<string>();
   const reference = baseline?.id === project.id ? baseline.values : undefined;
+  // The override is local to the active selection. Published values and exports stay committed.
+  const selected = activeTab === 'canvas' && !selectedBundleId && selectedNodeIds.length === 1
+    ? project.nodes[selectedNodeIds[0]!] : undefined;
+  const input = selected?.kind === 'variable' && selected.variableKind === 'constant'
+    && !selected.observation && Number.isFinite(selected.value) ? selected : undefined;
+  const [trial, setTrial] = useState<{project: typeof project; id: string; value: number}>();
+  const [chart, setChart] = useState<ChartRequest & {project: typeof project}>();
+  useEffect(() => { setTrial(undefined); }, [project, input?.id]);
+  useEffect(() => { if (activeTab !== 'compare') setChart(undefined); }, [activeTab, project.id]);
+  const points = useMemo(() => {
+    if (!input) return [];
+    const preset = project.scanPreset;
+    if (preset?.input === input.id) {
+      try {
+        const grid = scanPoints(preset);
+        if (grid.length > 1) return grid;
+      } catch { /* An obsolete preset should not disable canvas preview. */ }
+    }
+    return scanPoints(rangeAround(input.value!));
+  }, [project.scanPreset, input]);
+  const activeTrial = trial && trial.project === project && trial.id === input?.id ? trial : undefined;
+  const canvasEvaluation = useMemo(() => activeTrial ? model.run(activeTrial) : evaluation,
+    [activeTrial, model, evaluation]);
+  const canvasReference = activeTrial ? evaluation.values : reference;
+  const slider = input && <ParameterSlider project={project} input={input.id} points={points} x={activeTrial?.value}
+    onChange={value => setTrial(value !== undefined && value !== input.value
+      ? {project, id:input.id, value} : undefined)}
+    onChart={() => {
+      setChart({project, input:input.id, x:activeTrial?.value});
+      setActiveTab('compare');
+    }} />;
   useEffect(() => {
     setBaseline(undefined);
     setPendingReviewId(undefined);
@@ -238,11 +272,12 @@ export default function WorkspaceShell() {
                 </div>
                 <div className={styles.modelGrid}>
                   <div className={styles.canvasStage}>
-                    <CanvasWorkspace key={project.id} evaluation={evaluation} reference={reference}
+                    <CanvasWorkspace key={project.id} evaluation={canvasEvaluation} reference={canvasReference}
+                      previewing={!!activeTrial}
                       onBaseline={enabled => setBaseline(enabled ? {id: project.id, values: evaluation.values} : undefined)} />
                   </div>
                   <aside className={styles.modelSidebar}>
-                    <CalculationPanel project={project} evaluation={evaluation} reference={reference} />
+                    <CalculationPanel project={project} evaluation={canvasEvaluation} reference={canvasReference} slider={slider} />
                     {(selectedNodeIds.length > 0 || selectedBundleId) && <details key={selectedNodeIds.join(',') || selectedBundleId}
                       open={!!selectedBundleId || selectedNodeIds.length !== 1 || project.nodes[selectedNodeIds[0]!]?.kind !== 'variable'}>
                       <summary>编辑属性</summary>
@@ -354,7 +389,7 @@ export default function WorkspaceShell() {
           )}
           {activeTab === 'compare' && (
             <section className={styles.panel}>
-              <CompareWorkspace key={project.id} project={project} />
+              <CompareWorkspace key={project.id} project={project} request={chart?.project === project ? chart : undefined} edges={evaluation.dependencyEdges} />
             </section>
           )}
           </Suspense>

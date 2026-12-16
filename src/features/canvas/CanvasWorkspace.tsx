@@ -111,7 +111,8 @@ interface AggregatedEdge {
   count: number;
 }
 
-export default function CanvasWorkspace({evaluation, reference, onBaseline}: {
+export default function CanvasWorkspace({evaluation, reference, onBaseline, previewing}: {
+  previewing: boolean;
   evaluation:ProjectEvaluation;
   reference?:ProjectEvaluation['values'];
   onBaseline:(enabled:boolean)=>void;
@@ -262,7 +263,7 @@ export default function CanvasWorkspace({evaluation, reference, onBaseline}: {
             delta: changed.has(node.id) ? formatNumber(reference?.[node.id]) + ' → ' + formatNumber(values[node.id]) : undefined,
             output: node.role === 'output',
             compact: node.tags.includes('compact'),
-            inputValue: node.variableKind === 'constant' && !node.observation && !readOnly ? node.value : undefined,
+            inputValue: node.variableKind === 'constant' && !node.observation && !readOnly && !previewing ? node.value : undefined,
           },
         });
       }
@@ -295,6 +296,7 @@ export default function CanvasWorkspace({evaluation, reference, onBaseline}: {
     project.nodes,
     project.bundles,
     readOnly,
+    previewing,
     values,
     errors,
     selectedNodeIds,
@@ -946,8 +948,8 @@ export default function CanvasWorkspace({evaluation, reference, onBaseline}: {
         <Button size="small" disabled={edgeFilter === 'hierarchy' || edgeFilter === 'influence'} type={projected ? 'primary':'default'}
           onClick={()=>setOperations(!operations)}>{projected ? '收起运算' : '展开运算'}</Button>
         <Tooltip title="记住当前各量的值。修改输入后，绿色标出变化的计算路径。">
-          <Button size="small" disabled={!hasNodes} onClick={()=>onBaseline(!reference)}>
-            {reference ? '取消基准 · ' + changed.size + ' 项变化' : '记录基准'}
+          <Button size="small" disabled={!hasNodes || previewing} onClick={()=>onBaseline(!reference)}>
+            {previewing ? '试算 · ' + changed.size + ' 项变化' : reference ? '取消基准 · ' + changed.size + ' 项变化' : '记录基准'}
           </Button>
         </Tooltip>
         <Segmented

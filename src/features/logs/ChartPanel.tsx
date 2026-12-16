@@ -4,6 +4,8 @@ import {
   DataZoomComponent,
   GridComponent,
   LegendComponent,
+  MarkLineComponent,
+  MarkPointComponent,
   ToolboxComponent,
   TooltipComponent,
 } from 'echarts/components';
@@ -21,6 +23,8 @@ echarts.use([
   ToolboxComponent,
   TooltipComponent,
   LegendComponent,
+  MarkLineComponent,
+  MarkPointComponent,
   DataZoomComponent,
   CanvasRenderer,
 ]);
@@ -29,6 +33,9 @@ export interface ChartPanelProps {
   result: AggregateResult;
   chartType: 'line' | 'bar';
   exportName?: string;
+  /** Zero-based sample on a categorical scan chart. Omit for passive log charts. */
+  cursor?: number;
+  onPick?: (index: number) => void;
   timeUnit?: TimeBucketUnit;
   timeZone?: string;
 }
@@ -71,6 +78,7 @@ function buildOption(
   chartType: 'line' | 'bar',
   timeUnit?: TimeBucketUnit,
   timeZone?: string,
+  showAxisName = false,
 ): EChartsCoreOption {
   const groupColumns = result.columns.filter((column) => !column.id.startsWith('metric:'));
   const metricColumns = result.columns.filter((column) => column.id.startsWith('metric:'));
@@ -109,7 +117,7 @@ function buildOption(
   return {
     color: PALETTE,
     animation: false,
-    grid: { left: 52, right: 20, top: 36, bottom: timeAxis ? 48 : 28 },
+    grid: { left: 52, right: 20, top: 36, bottom: timeAxis || showAxisName ? 48 : 28 },
     tooltip: { trigger: 'axis', renderMode: 'richText', axisPointer: { label: timeAxis ?
       { formatter: (params: { value: string | number }) => formatTimeLabel(Number(params.value), undefined, timeZone) } : undefined } },
     legend: { top: 4, type: 'scroll', textStyle: { color: '#9aa4b2', fontSize: 11 } },
@@ -130,6 +138,8 @@ function buildOption(
       : {
           type: 'category',
           data: categories,
+          name: showAxisName ? groupColumns[0]?.name : undefined,
+          nameLocation: 'middle', nameGap: 30, nameTextStyle: {color:'#bbc8d5'},
           axisLabel: { color: '#9aa4b2', fontSize: 11, hideOverlap: true },
           axisLine: { lineStyle: { color: '#2a3040' } },
         },
@@ -142,14 +152,23 @@ function buildOption(
   };
 }
 
-export default function ChartPanel({ result, chartType, timeUnit, timeZone, exportName }: ChartPanelProps) {
+export default function ChartPanel({ result, chartType, timeUnit, timeZone, exportName, cursor, onPick }: ChartPanelProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const pickRef = useRef(onPick);
+  useEffect(() => { pickRef.current = onPick; }, [onPick]);
 
   useEffect(() => {
     if (!hostRef.current) return undefined;
     const chart = echarts.init(hostRef.current);
     chartRef.current = chart;
+    chart.getZr().on('click', event => {
+      if (!pickRef.current) return;
+      const point = [event.offsetX, event.offsetY];
+      if (!chart.containPixel({gridIndex: 0}, point)) return;
+      const coord = chart.convertFromPixel({gridIndex: 0}, point);
+      if (Array.isArray(coord) && Number.isFinite(coord[0])) pickRef.current(Math.round(coord[0]!));
+    });
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(hostRef.current);
     return () => {
@@ -159,13 +178,33 @@ export default function ChartPanel({ result, chartType, timeUnit, timeZone, expo
     };
   }, []);
 
+  const interactive = cursor !== undefined;
   useEffect(() => {
-    const option = buildOption(result, chartType, timeUnit, timeZone);
+    const option = buildOption(result, chartType, timeUnit, timeZone, interactive);
     if (exportName) {
       option.toolbox = {feature:{saveAsImage:{name:exportName, pixelRatio:2, backgroundColor:'#111a24',title:'保存 PNG'}}};
     }
     chartRef.current?.setOption(option, true);
-  }, [result, chartType, timeUnit, timeZone, exportName]);
+  }, [result, chartType, timeUnit, timeZone, exportName, interactive]);
+
+  // Update just the marker layer. Dragging must not reset the legend or rebuild scan data.
+  useEffect(() => {
+    if (cursor === undefined) return;
+    const row = result.rows[cursor];
+    const series = result.columns.slice(1).map((_, j) => ({
+      markLine: {
+        silent: true, symbol: 'none', animation: false, label: {show: false},
+        lineStyle: {color:'#83ddd3', width:1, type:'dashed'},
+        data: row && !j ? [{xAxis:cursor}] : [],
+      },
+      markPoint: {
+        silent: true, animation: false, symbol: 'circle', symbolSize: 11,
+        label: {show: false}, itemStyle: {borderColor:'#edfaff', borderWidth:2},
+        data: row ? [{coord:[cursor, row[j+1]]}] : [],
+      },
+    }));
+    chartRef.current?.setOption({series});
+  }, [cursor, result, chartType, timeUnit, timeZone, exportName]);
 
   return <div ref={hostRef} className={styles.chart} />;
 }

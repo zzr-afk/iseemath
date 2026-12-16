@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Button, Tooltip } from 'antd';
 import { ArrowRightOutlined, NodeIndexOutlined } from '@ant-design/icons';
 import type { Project, VariableNode } from '@/core/model/types';
@@ -9,14 +9,14 @@ import { formatNumber } from '@/utils/format';
 import { useUiStore } from '@/stores/uiStore';
 import styles from './CalculationPanel.module.css';
 
-type Props = {project: Project; evaluation: ProjectEvaluation; reference?: ProjectEvaluation['values']};
+type Props = {project: Project; evaluation: ProjectEvaluation; reference?: ProjectEvaluation['values']; slider?: ReactNode};
 
 export function quantityKind(n: VariableNode) {
   if (n.observation) return '观测';
   return {constant:'输入',formula:'派生',curve:'曲线',table:'查表'}[n.variableKind];
 }
 
-export default function CalculationPanel({project, evaluation, reference}: Props) {
+export default function CalculationPanel({project, evaluation, reference, slider}: Props) {
   const {selectedNodeIds: selected, selectedBundleId, selectNodes, focusRelation, setActiveTab, focusResearch} = useUiStore();
   const variables = Object.values(project.nodes).filter((n): n is VariableNode => n.kind === 'variable');
   const fallback = variables.find(n => n.role === 'output' && !n.observation) ?? variables.at(-1);
@@ -50,6 +50,7 @@ export default function CalculationPanel({project, evaluation, reference}: Props
       {reference && reference[node.id] !== v && <small>{formatNumber(reference[node.id])} → </small>}
       <strong>{formatNumber(v,node.precision)}</strong> {node.unit}
     </div>
+    {slider}
     {evaluation.errors[node.id] && <p className={styles.warning}>{evaluation.errors[node.id]}</p>}
     {node.description && <p>{node.description}</p>}
     {node.formula && <div className={styles.formula}>{node.formula}</div>}
