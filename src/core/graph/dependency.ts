@@ -28,6 +28,13 @@ export const BUILTIN_FUNCTIONS = new Set([
   'if',
 ]);
 
+/** Match evaluateCall: built-ins apply to calls only, never to bare identifiers. */
+export function formulaReferences(ast: Expr) {
+  const identifiers = collectIdentifiers(ast);
+  const calls = [...collectCalls(ast)].filter(name => !BUILTIN_FUNCTIONS.has(name));
+  return { identifiers, calls };
+}
+
 export interface DependencyGraph {
   /** nodeId -> ids of variable nodes that this node's formula references */
   dependencies: Map<NodeId, NodeId[]>;
@@ -78,14 +85,12 @@ export function buildDependencyGraph(project: Project): DependencyGraph {
     }
 
     parsed.set(node.id, { text: node.formula, ast });
-    const names = new Set<string>();
-    for (const identifier of collectIdentifiers(ast)) names.add(identifier);
-    for (const call of collectCalls(ast)) names.add(call);
+    const { identifiers, calls } = formulaReferences(ast);
+    const names = new Set([...identifiers, ...calls]);
 
     const deps = new Set<NodeId>();
     const missing: string[] = [];
     for (const name of names) {
-      if (BUILTIN_FUNCTIONS.has(name)) continue;
       const target = byName.get(name.toLocaleLowerCase());
       if (target) {
         deps.add(target);

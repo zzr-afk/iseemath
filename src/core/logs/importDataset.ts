@@ -42,6 +42,16 @@ export interface ImportDatasetResult {
   badLineSamples: string[];
 }
 
+/** Keep user-selected types pinned. Older files did not record which columns were inferred. */
+export function storedColumnTypes(meta: DatasetMeta): ColumnTypeOverride {
+  const inferred = new Set(meta.inferredColumns);
+  const types: ColumnTypeOverride = {};
+  for (const column of meta.columns) {
+    if (!inferred.has(column.sourceIndex)) types[column.sourceIndex] = column.type;
+  }
+  return types;
+}
+
 export function inferFormat(fileName: string): 'csv' | 'jsonl' {
   return /\.jsonl?$/i.test(fileName) ? 'jsonl' : 'csv';
 }
@@ -115,6 +125,7 @@ export function importDataset(options: ImportDatasetOptions): ImportDatasetResul
     hasHeader: format === 'csv' ? (options.hasHeader ?? true) : undefined,
     timeZone: options.timeZone,
     dateFormat: options.dateFormat,
+    inferredColumns: table.columns.filter(c => !options.types?.[c.sourceIndex]).map(c => c.sourceIndex),
     parserVersion: PARSER_VERSION,
     rawBytesHash,
     parseParamsHash,

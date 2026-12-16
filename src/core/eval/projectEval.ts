@@ -29,11 +29,14 @@ export function curveValue(curve: CurveData, x: number): number {
   }
 
   let index = 0;
-  while (index < points.length - 1 && points[index + 1]!.x < x) index += 1;
-  const left = points[index]!;
-  const right = points[Math.min(index + 1, points.length - 1)]!;
-
-  if (curve.interpolation === 'step') return left.y;
+  while (index < points.length - 1 && points[index + 1]!.x <= x) index += 1;
+  // Knots take their own value. Beyond either endpoint, steps stay flat.
+  const current = points[index]!;
+  if (curve.interpolation === 'step' || x === current.x || points.length === 1) return current.y;
+  // Linear extension beyond the final knot uses the last segment, not a zero-length one.
+  const segment = Math.min(index, points.length - 2);
+  const left = points[segment]!;
+  const right = points[segment + 1]!;
   if (right.x === left.x) return left.y;
   return left.y + ((right.y - left.y) * (x - left.x)) / (right.x - left.x);
 }

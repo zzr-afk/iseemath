@@ -31,6 +31,23 @@ describe('dataset binding isolation', () => {
     ]) expect(getCachedTable('alpha', { ...meta, ...change })).toBeUndefined();
   });
 
+  it('can recover an incorrectly pinned numeric column from its original bytes', async () => {
+    const raw = new TextEncoder().encode('code\n45\n36-55\n');
+    const {meta: pinned, table: prior} = importDataset({
+      datasetId:'sample', name:'sample', fileName:'sample.csv', bytes:raw, blobKey:'alpha:sample',
+      types:{0:'number'},
+    });
+    const legacy = {...pinned, inferredColumns:undefined};
+    const repair = {...legacy, inferredColumns:[0]};
+    cacheTable('alpha', legacy, prior);
+    expect(getCachedTable('alpha', repair)).toBeUndefined();
+    useProjectStore.getState().loadProject({...createEmptyProject(), id:'alpha', datasets:[repair]});
+    vi.mocked(getBlobBytes).mockResolvedValueOnce(raw);
+    const current = await ensureDatasetTable(repair.id);
+    expect(current?.vectors[0]?.values).toEqual(['45','36-55']);
+    expect(useProjectStore.getState().project.datasets[0]?.columns[0]?.type).toBe('string');
+  });
+
   it('cannot use rows from another project after a JSON round trip', async () => {
     cacheTable('alpha', meta, table);
     const project = { ...createEmptyProject(), id: 'beta',

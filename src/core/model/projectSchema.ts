@@ -112,6 +112,7 @@ const datasetMetaSchema = z.object({
   sheet: z.string().optional(),
   timeZone: z.string().optional(),
   dateFormat: z.string().optional(),
+  inferredColumns: z.array(z.number().int().nonnegative()).max(4096).optional(),
   parserVersion: z.string(),
   dataUnavailable: z.boolean().optional(),
   rawBytesHash: z.string(),

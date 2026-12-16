@@ -91,6 +91,21 @@ describe('collection batch evaluation', () => {
     expect(result.fields['f-b']!.values[0]).toBe(21);
   });
 
+  it('orders row references separately from built-in calls even with the same spelling', () => {
+    const project = createEmptyProject('计价');
+    const table = makeTable([['10']], ['qty']);
+    const fields = [
+      inputField('q', 'Qty', 0, table),
+      derivedField('out', 'Total', 'min * 2 + min(1, 5)'),
+      derivedField('m', 'Min', 'Qty + 1'),
+    ];
+    const node = makeCollection(project, table, fields);
+    const result = evaluateCollectionColumns(project, node, table);
+    expect(result.order).toEqual(['m','out']);
+    expect(result.fields.out!.values[0]).toBe(23);
+    expect(result.errorRows).toBe(0);
+  });
+
   it('supports global constants, curves and tables in row scope', () => {
     const project = createEmptyProject('批量');
     const table = makeTable([['10'], ['20']], ['level']);

@@ -63,7 +63,7 @@ export function collectIdentifiers(
       break;
     }
     case 'call':
-      out.add(expr.callee);
+      // A function call is resolved separately from a bare variable of the same name.
       for (const arg of expr.args) collectIdentifiers(arg, out, bound);
       break;
     default:

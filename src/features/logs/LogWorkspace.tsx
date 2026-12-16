@@ -70,7 +70,10 @@ function formatCell(value: string | number | null, type: FieldType, timeZone?: s
     return <span className={styles.nullCell}>—</span>;
   }
   if (type === 'date' && typeof value === 'number') {
-    return new Date(value).toLocaleString('zh-CN', { hour12: false, timeZone });
+    const instant = new Date(value);
+    const label = instant.toLocaleString('zh-CN', { hour12: false, timeZone });
+    const ms = instant.getUTCMilliseconds();
+    return ms ? label + '.' + String(ms).padStart(3, '0') : label;
   }
   if (typeof value === 'number') {
     return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(6)));
@@ -159,6 +162,7 @@ export default function LogWorkspace() {
   const skipQueryReset = useRef(false);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [retryColumns, setRetryColumns] = useState<number[]>([]);
   const [editEncoding, setEditEncoding] = useState<SupportedEncoding>('auto');
   const [editDelimiter, setEditDelimiter] = useState('auto');
   const [editHasHeader, setEditHasHeader] = useState(true);
@@ -181,6 +185,8 @@ export default function LogWorkspace() {
   const datasets = project.datasets;
   const selectedMeta = datasets.find((dataset) => dataset.id === selectedId) ?? null;
   const { table, loading, loadError } = useDatasetTable(selectedMeta);
+  const repairable = table?.columns.filter((c, i) =>
+    c.type === 'number' && table.vectors[i]!.badCount > 0) ?? [];
 
   useEffect(() => {
     if (selectedId && !datasets.some((dataset) => dataset.id === selectedId)) {
@@ -344,13 +350,16 @@ export default function LogWorkspace() {
     }
     const nextMeta: DatasetMeta = {
       ...selectedMeta,
+      inferredColumns: retryColumns.length
+        ? [...new Set([...(selectedMeta.inferredColumns ?? []), ...retryColumns])]
+        : selectedMeta.inferredColumns,
       encoding: editEncoding,
       delimiter: editDelimiter,
       hasHeader: editHasHeader,
       timeZone: timeZone || undefined,
       dateFormat: editDateFormat === 'auto' ? undefined : editDateFormat,
     };
-    const unchanged =
+    const unchanged = retryColumns.length === 0 &&
       nextMeta.encoding === selectedMeta.encoding &&
       nextMeta.delimiter === selectedMeta.delimiter &&
       (nextMeta.hasHeader ?? true) === (selectedMeta.hasHeader ?? true) &&
@@ -364,6 +373,10 @@ export default function LogWorkspace() {
       runCommand('修改解析设置', (draft) => {
         replaceDatasetMeta(draft, nextMeta);
       });
+      const runtime = useRuntimeStore.getState().datasetRuntime[selectedMeta.id];
+      if (runtime && retryColumns.length) {
+        setDatasetRuntime(selectedMeta.id, {...runtime, expectOutputChange: true});
+      }
     } catch (error) {
       message.error(error instanceof Error ? error.message : String(error));
     }
@@ -583,6 +596,12 @@ export default function LogWorkspace() {
   }, [aggregation.result, query.groupBy.length, selectedMeta?.timeZone]);
 
   const selectedRuntime = selectedId ? datasetRuntime[selectedId] : undefined;
+  const previewBad = pending?.result.table.vectors.reduce((sum, v) => sum + v.badCount, 0) ?? 0;
+  const warning = pending ? [
+    previewBad && (previewBad + ' 个值无法按指定类型解析，将视为空值'),
+    pending.result.table.raggedRows && (pending.result.table.raggedRows + ' 行列数不一致'),
+    pending.result.badLines && (pending.result.badLines + ' 行损坏已跳过'),
+  ].filter(Boolean).join(' · ') : '';
   const totalNull = table
     ? table.vectors.reduce((total, vector) => total + vector.nullCount, 0)
     : 0;
@@ -753,7 +772,7 @@ export default function LogWorkspace() {
                 <Button
                   size="small"
                   icon={<SettingOutlined />}
-                  onClick={() => setSettingsOpen(true)}
+                  onClick={() => { setRetryColumns([]); setSettingsOpen(true); }}
                   disabled={readOnly || replaceState?.datasetId === selectedMeta.id}
                 >
                   解析设置
@@ -791,6 +810,8 @@ export default function LogWorkspace() {
             </div>
 
             {loadError && <Alert type="error" showIcon message={loadError} />}
+            {!!repairable.length && <Alert type="warning" showIcon
+              message="部分数值无法解析。可在「解析设置」重新识别异常列。" />}
             {selectedRuntime?.driftWarning && (
               <Alert type="warning" showIcon message={selectedRuntime.driftWarning} />
             )}
@@ -882,14 +903,14 @@ export default function LogWorkspace() {
             <Button onClick={() => void parsePending()} loading={parsing} disabled={!fileBytes || parsing}>
               解析预览
             </Button>
-            <Button
-              type="primary"
-              loading={saving}
-              disabled={!pending || parsing}
-              onClick={() => void savePending()}
-            >
-              保存到项目
-            </Button>
+            <Popconfirm title="仍要保存这次解析结果？" description={warning}
+              disabled={!warning || parsing || saving} okText="继续保存" cancelText="返回检查"
+              onConfirm={() => void savePending()}>
+              <Button type="primary" loading={saving} disabled={!pending || parsing}
+                onClick={warning ? undefined : () => void savePending()}>
+                保存到项目
+              </Button>
+            </Popconfirm>
           </Space>
         }
       >
@@ -1006,7 +1027,7 @@ export default function LogWorkspace() {
                 </span>
               </div>
               <Alert
-                type={pending.result.badLines > 0 ? 'warning' : 'success'}
+                type={warning ? 'warning' : 'success'}
                 showIcon
                 message={
                   <span>
@@ -1016,9 +1037,7 @@ export default function LogWorkspace() {
                     {pending.result.delimiter
                       ? ` · 分隔符「${pending.result.delimiter === '\t' ? '\\t' : pending.result.delimiter}」`
                       : ''}
-                    {pending.result.badLines > 0
-                      ? ` · ${pending.result.badLines} 行损坏已跳过`
-                      : ''}
+                    {warning && ' · ' + warning}
                   </span>
                 }
                 description={
@@ -1116,6 +1135,15 @@ export default function LogWorkspace() {
             />
           </label>
         </div>
+        {!!repairable.length && (
+          <div className={styles.options}>
+            <label>重新识别异常列
+              <Select mode="multiple" size="small" style={{ minWidth: 210 }}
+                placeholder="保留当前类型" value={retryColumns} onChange={setRetryColumns}
+                options={repairable.map(c => ({value:c.sourceIndex, label:c.name}))} />
+            </label>
+          </div>
+        )}
         <Alert
           type="info"
           showIcon

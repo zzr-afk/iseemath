@@ -1,7 +1,7 @@
-import { FormulaError, collectCalls, collectIdentifiers, type Expr } from '@/core/formula/ast';
+import { FormulaError, type Expr } from '@/core/formula/ast';
 import { parseFormula } from '@/core/formula/parser';
 import { findCycles, topologicalOrder } from '@/core/graph/cycle';
-import { BUILTIN_FUNCTIONS, resolveFormulaName } from '@/core/graph/dependency';
+import { BUILTIN_FUNCTIONS, formulaReferences, resolveFormulaName } from '@/core/graph/dependency';
 import type {
   CollectionNode,
   DatasetMeta,
@@ -88,14 +88,11 @@ export function analyzeCollectionFields(node: CollectionNode): CollectionFieldAn
     }
     parsed.set(field.id, { text, ast });
 
-    const names = new Set<string>();
-    for (const identifier of collectIdentifiers(ast)) names.add(identifier);
-    for (const call of collectCalls(ast)) names.add(call);
+    const { identifiers, calls } = formulaReferences(ast);
 
     const deps = new Set<string>();
-    const globals: string[] = [];
-    for (const name of names) {
-      if (BUILTIN_FUNCTIONS.has(name)) continue;
+    const globals = new Set<string>();
+    for (const name of identifiers) {
       const referenced = resolveFieldName(node.fields, name);
       if (referenced) {
         deps.add(referenced.id);
@@ -103,11 +100,13 @@ export function analyzeCollectionFields(node: CollectionNode): CollectionFieldAn
           fieldErrors.set(field.id, `公式引用了非数值字段「${referenced.name}」`);
         }
       } else {
-        globals.push(name);
+        globals.add(name);
       }
     }
     dependencies.set(field.id, [...deps]);
-    if (globals.length > 0) unresolved.set(field.id, globals);
+    // User functions always resolve to a global curve or table, never to a row cell.
+    for (const name of calls) globals.add(name);
+    if (globals.size > 0) unresolved.set(field.id, [...globals]);
   }
 
   const derivedIds = node.fields.filter((field) => field.role === 'derived').map((f) => f.id);

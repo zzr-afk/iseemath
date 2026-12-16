@@ -2,7 +2,7 @@ import type { DatasetColumn, DatasetMeta, FieldType } from '@/core/model/types';
 import { hashString, stableStringify } from '@/core/eval/hash';
 import type { ColumnarTable } from './parse';
 
-export const PARSER_VERSION = '1';
+export const PARSER_VERSION = '2';
 
 /** Hash raw file bytes without decoding them. */
 export function hashBytes(bytes: Uint8Array): string {

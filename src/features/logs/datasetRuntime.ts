@@ -1,6 +1,6 @@
 import type { DatasetMeta } from '@/core/model/types';
-import type { ColumnTypeOverride, ColumnarTable } from '@/core/logs/parse';
-import { importDataset, type ImportDatasetOptions } from '@/core/logs/importDataset';
+import type { ColumnarTable } from '@/core/logs/parse';
+import { importDataset, storedColumnTypes, type ImportDatasetOptions } from '@/core/logs/importDataset';
 import { replaceDatasetMeta } from '@/core/model/commands';
 import { revalidateCollectionFields } from '@/core/model/collection';
 import { parseInWorker, WORKER_PARSE_THRESHOLD } from './logImportClient';
@@ -16,13 +16,6 @@ function findMeta(datasetId: string): DatasetMeta | undefined {
 
 function fileNameFor(meta: DatasetMeta): string {
   return `${meta.name}.${meta.format === 'jsonl' ? 'jsonl' : 'csv'}`;
-}
-
-/** Stored column types are authoritative so rebuilds reproduce the same schema. */
-function typeOverrides(meta: DatasetMeta): ColumnTypeOverride {
-  const types: ColumnTypeOverride = {};
-  for (const column of meta.columns) types[column.sourceIndex] = column.type;
-  return types;
 }
 
 function markRuntime(datasetId: string, update: Partial<DatasetRuntime>): void {
@@ -137,7 +130,7 @@ async function rebuildDatasetTable(
       encoding: (meta.encoding as 'utf-8' | 'gb18030' | 'utf-16le' | undefined) ?? 'auto',
       delimiter: meta.delimiter,
       hasHeader: meta.hasHeader ?? true,
-      types: typeOverrides(meta),
+      types: storedColumnTypes(meta),
       timeZone: meta.timeZone,
       dateFormat: meta.dateFormat,
       createdAt: meta.createdAt,
@@ -182,6 +175,7 @@ async function rebuildDatasetTable(
       nextMeta = {
         ...latest,
         columns: result.meta.columns,
+        inferredColumns: result.meta.inferredColumns,
         rowCount: result.meta.rowCount,
         parserVersion: result.meta.parserVersion,
         outputDigest: result.meta.outputDigest,

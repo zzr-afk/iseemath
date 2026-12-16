@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeBytes, detectDelimiter } from './decode';
-import { importDataset } from './importDataset';
+import { importDataset, storedColumnTypes } from './importDataset';
 import type { ColumnTypeOverride } from './parse';
 import { hashBytes } from './datasetHash';
 
@@ -172,6 +172,17 @@ describe('importDataset', () => {
     });
     expect(rebuilt.meta.datasetHash).toBe(typed.meta.datasetHash);
     expect(rebuilt.meta.columns).toEqual(typed.meta.columns);
+  });
+
+  it('rechecks automatic columns on replacement while preserving manual and legacy types', () => {
+    const file = {datasetId:'source', name:'source', fileName:'source.csv'};
+    const first = importDataset({...file, bytes:utf8('a,b\n10,20\n'), types:{1:'number'}});
+    expect(first.meta.inferredColumns).toEqual([0]);
+    expect(storedColumnTypes(first.meta)).toEqual({1:'number'});
+    expect(storedColumnTypes({...first.meta, inferredColumns:undefined})).toEqual({0:'number',1:'number'});
+    const changed = importDataset({...file, bytes:utf8('a,b\n10,20\nX,X\n'), types:storedColumnTypes(first.meta)});
+    expect(changed.table.columns.map(c => c.type)).toEqual(['string','number']);
+    expect(changed.table.vectors.map(v => v.badCount)).toEqual([0,1]);
   });
 
   it('counts unparseable cells as bad for forced date columns', () => {

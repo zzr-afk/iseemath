@@ -113,6 +113,8 @@ export interface DatasetMeta {
   sheet?: string;
   timeZone?: string;
   dateFormat?: string;
+  /** Source positions left on automatic inference. Missing in legacy projects. */
+  inferredColumns?: number[];
   parserVersion: string;
   dataUnavailable?: boolean;
   rawBytesHash: string;

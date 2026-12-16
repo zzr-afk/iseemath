@@ -113,8 +113,8 @@ function Impacts({ preview }: { preview: Preview }) {
         <Details items={added} label="新增计算依赖" />
         <Details items={removed} label="移除计算依赖" />
         {!!unverified.length && <Alert type="warning" showIcon
-          message="以下数据表也引用了相关变量，尚未验证各行结果"
-          description={unverified.join('、')} />}
+          message="涉及派生列，尚未逐行验证"
+          description={<Details label="受影响的数据表与字段" items={unverified} />} />}
       </div>
       {impacts.length > 0 ? <>
         <Table size="small" rowKey="id" dataSource={impacts}
@@ -249,7 +249,7 @@ export default function ReviewWorkspace({onPendingChange}: {onPendingChange: (pr
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const demo = useMemo(() => candidate ? undefined : exampleProposal(project), [project, candidate]);
-  const empty = !Object.values(project.nodes).some(n => n.kind === 'variable');
+  const empty = !Object.values(project.nodes).some(n => n.kind === 'variable' || n.kind === 'collection');
 
   function inspect(json: string, source: string) {
     try {
@@ -285,7 +285,7 @@ export default function ReviewWorkspace({onPendingChange}: {onPendingChange: (pr
             {!!demo?.changes.length && <Button disabled={reading}
               onClick={() => inspect(JSON.stringify(demo), '本地示例')}>试用示例</Button>}
           </div>
-          <p>导出的上下文包含名称、说明、数值、公式、依赖和关联统计摘要。原始日志留在本地。</p>
+          <p>导出包含公式、依赖、曲线点、表结构和统计摘要。原始数据行留在本地。</p>
         </div>}
       <input ref={picker} type="file" accept=".json,application/json" hidden onChange={async e => {
         const file = e.target.files?.[0];

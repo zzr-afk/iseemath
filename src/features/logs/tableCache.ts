@@ -5,7 +5,7 @@ import type { DatasetMeta } from '@/core/model/types';
 export function parseSettingsKey(meta: DatasetMeta): string {
   return JSON.stringify([
     meta.format, meta.encoding, meta.delimiter, meta.hasHeader ?? true,
-    meta.timeZone, meta.dateFormat,
+    meta.timeZone, meta.dateFormat, meta.inferredColumns,
   ]);
 }
 

@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
-import { collectionGlobalDependencies } from '@/core/eval/batch';
+import { analyzeCollectionFields } from '@/core/model/collection';
 import { hashString, stableStringify, EVAL_VERSION } from '@/core/eval/hash';
 import { evaluateProject, type ProjectEvaluation } from '@/core/eval/projectEval';
 import { buildDependencyGraph } from '@/core/graph/dependency';
@@ -192,6 +192,57 @@ function edgeDelta(before: ProjectEvaluation, after: ProjectEvaluation, project:
   return after.dependencyEdges.filter(edge => !previous.has(key(edge))).map(label);
 }
 
+/** Export model definitions, never source mappings, filenames or data rows. */
+function collectionStructure(project: Project) {
+  const nodes = Object.values(project.nodes);
+  const globalIds = new Map(nodes.filter(n => n.kind === 'variable')
+    .map(n => [n.name.toLocaleLowerCase(), n.id]));
+  return nodes.filter(n => n.kind === 'collection').map(node => {
+    const analysis = analyzeCollectionFields(node);
+    const fieldNames = new Map(node.fields.map(f => [f.id, f.name]));
+    const fields = node.fields.map(field => {
+      const globalDependencies = new Set<string>();
+      const unresolved: string[] = [];
+      for (const name of analysis.unresolved.get(field.id) ?? []) {
+        const id = globalIds.get(name.toLocaleLowerCase());
+        if (id !== undefined) globalDependencies.add(id);
+        else unresolved.push(name);
+      }
+      return {
+        name: field.name, label: field.label, role: field.role, type: field.type, unit: field.unit,
+        formula: field.role === 'derived' ? field.formula : undefined,
+        fieldDependencies: (analysis.dependencies.get(field.id) ?? []).map(id => fieldNames.get(id)!),
+        globalDependencies: [...globalDependencies],
+        unresolved: unresolved.length ? unresolved : undefined,
+        error: analysis.fieldErrors.get(field.id), missing: field.missing,
+      };
+    });
+    return { id: node.id, name: node.name, dataMissing: node.dataMissing, fields };
+  });
+}
+
+function affectedCollections(project: Project, affected: Set<string>) {
+  if (!affected.size) return [];
+  const unverified: string[] = [];
+  for (const table of collectionStructure(project)) {
+    const downstream = new Map<string, string[]>();
+    const impacted = new Set<string>();
+    for (const field of table.fields) {
+      if (field.globalDependencies.some(id => affected.has(id))) impacted.add(field.name);
+      for (const source of field.fieldDependencies) {
+        const targets = downstream.get(source) ?? [];
+        targets.push(field.name);
+        downstream.set(source, targets);
+      }
+    }
+    for (const name of impacted) {
+      for (const target of downstream.get(name) ?? []) impacted.add(target);
+    }
+    if (impacted.size) unverified.push(table.name + ' · ' + [...impacted].join('、'));
+  }
+  return unverified;
+}
+
 export function previewReview(review: Review, selected: Set<string>) {
   const base = review.base;
   const next: Project = { ...base, nodes: { ...base.nodes } };
@@ -224,12 +275,7 @@ export function previewReview(review: Review, selected: Set<string>) {
     for (const child of descendants.get(id) ?? []) affected.add(child);
   }
 
-  const unverified: string[] = [];
-  for (const node of Object.values(next.nodes)) {
-    if (node.kind === 'collection' && collectionGlobalDependencies(next, node).some(n => affected.has(n.id))) {
-      unverified.push(node.name);
-    }
-  }
+  const unverified = affectedCollections(next, affected);
   const impacts = [...affected].map(id => {
     const node = next.nodes[id] as VariableNode;
     const oldValue = before.values[id];
@@ -290,6 +336,12 @@ export function reviewContext(project: Project) {
     kind: node.observation ? 'observation' : node.variableKind, description: node.description ?? '',
     value: node.variableKind === 'constant' ? node.value : undefined,
     formula: node.variableKind === 'formula' ? node.formula : undefined,
+    curve: node.variableKind === 'curve' ? node.curve : undefined,
+    table: node.variableKind === 'table' && node.table ? {
+      keyColumn: node.table.columns.find(c => c.id === node.table!.keyColumn)?.name,
+      lookup: node.table.lookup, rowCount: node.table.rows.length,
+      columns: node.table.columns.map(({ name, type }) => ({ name, type })),
+    } : undefined,
     result: result.values[node.id], error: result.errors[node.id],
     editable: [node.variableKind === 'constant' && !node.observation ? 'value' :
       node.variableKind === 'formula' ? 'formula' : null, 'description'].filter(Boolean),
@@ -311,10 +363,11 @@ export function reviewContext(project: Project) {
     }));
   const context = {
     format: 'iseemath-context', version: 1, projectId: project.id, baseHash: proposal.baseHash, nodes,
-    dependencies: result.dependencyEdges, associations,
+    dependencies: result.dependencyEdges, associations, collections: collectionStructure(project),
     instructions: '仅返回与 example 同格式的 JSON。将 example.changes 替换为用户要求的修改。'
       + '每项指定原 nodeId、field、精确 before、after、可选 group。同组一起审查。'
       + 'dependencies 是公式依赖，source 指向计算结果 target。associations 是假设或样本关联，不代表因果，不参与求值。'
+      + 'collections 只读。fieldDependencies 是表内字段名，globalDependencies 是全局节点 ID。行数据和查找表内容未导出，无法据此验证各行结果。'
       + 'simulation 表示模拟样本。有 warning 的快照需复核。只改 editable 字段，观测值只读。'
       + '保留基线，避免额外字段。仅返回 JSON，勿用代码围栏。',
   };
@@ -323,5 +376,8 @@ export function reviewContext(project: Project) {
     return { ...context, example: { ...proposal, summary: '示例 · 修改说明',
       changes: [{ nodeId: fallback.id, field: 'description', before: fallback.description, after: '补充说明' }] } };
   }
+  if (!fallback) return {
+    ...context, example: undefined, instructions: '仅有表结构可供分析，没有可提案修改的数值节点。',
+  };
   return { ...context, example: proposal };
 }

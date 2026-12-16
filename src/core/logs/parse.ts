@@ -63,7 +63,6 @@ export interface ColumnTypeOverride {
 export interface BuildTableOptions {
   hasHeader?: boolean;
   types?: ColumnTypeOverride;
-  sampleSize?: number;
   /** Source IANA time zone for date columns; defaults to browser local time. */
   timeZone?: string;
   dateFormat?: string;
@@ -104,17 +103,17 @@ function isValidDateParts(
   );
 }
 
+// Consecutive rows normally share a zone. Reuse the formatter instead of allocating two per cell.
+let zoneFormatter: { zone: string; value: Intl.DateTimeFormat } | undefined;
 function zoneOffset(epoch: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(new Date(epoch));
+  if (zoneFormatter?.zone !== timeZone) {
+    const value = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    zoneFormatter = { zone: timeZone, value };
+  }
+  const parts = zoneFormatter.value.formatToParts(new Date(epoch));
   const map: Record<string, number> = {};
   for (const part of parts) {
     if (part.type !== 'literal') map[part.type] = Number(part.value);
@@ -127,7 +126,8 @@ function zoneOffset(epoch: number, timeZone: string): number {
     map.minute ?? 0,
     map.second ?? 0,
   );
-  return asUtc - epoch;
+  // Intl formatted whole seconds. Compare at the same precision, including pre-1970.
+  return asUtc - Math.floor(epoch / 1000) * 1000;
 }
 
 /** Wall-clock time in an IANA zone → epoch ms. */
@@ -212,11 +212,10 @@ function normalizeHeaderName(raw: string | undefined, index: number, used: Set<s
 function inferColumnType(
   rows: string[][],
   sourceIndex: number,
-  sampleSize: number,
 ): FieldType {
   let sawNumber = false;
-  const limit = Math.min(rows.length, sampleSize);
-  for (let index = 0; index < limit; index += 1) {
+  // Later rows may introduce a non-numeric category or the first nonblank value.
+  for (let index = 0; index < rows.length; index += 1) {
     const cell = rows[index]?.[sourceIndex];
     if (isBlankCell(cell)) continue;
     if (parseNumberCell(cell!) === null) return 'string';
@@ -253,7 +252,6 @@ export function buildColumnarTable(
   options: BuildTableOptions = {},
 ): ColumnarTable {
   const hasHeader = options.hasHeader ?? true;
-  const sampleSize = options.sampleSize ?? 1000;
   if (records.length === 0) {
     return { columns: [], vectors: [], rowCount: 0, raggedRows: 0, header: [] };
   }
@@ -273,7 +271,7 @@ export function buildColumnarTable(
   const types: FieldType[] = header.map((_, index) => {
     const override = options.types?.[index];
     if (override) return override;
-    return inferColumnType(dataRows, index, sampleSize);
+    return inferColumnType(dataRows, index);
   });
 
   const columns: DatasetColumn[] = header.map((name, sourceIndex) => ({

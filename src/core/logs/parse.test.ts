@@ -26,6 +26,16 @@ describe('cell parsing', () => {
     expect(parseNumberCell('1e999')).toBeNull();
   });
 
+  it('preserves fractional seconds with a source zone, including before 1970 and at day boundaries', () => {
+    for (const fraction of ['001', '123', '5', '99', '999']) {
+      const wall = '2026-12-16T23:59:59.' + fraction;
+      expect(parseDateCell(wall, {timeZone:'Asia/Shanghai'})).toBe(Date.parse(wall+'+08:00'));
+      expect(parseDateCell(wall, {timeZone:'America/New_York'})).toBe(Date.parse(wall+'-05:00'));
+      expect(parseDateCell(wall+'Z', {timeZone:'Asia/Shanghai'})).toBe(Date.parse(wall+'Z'));
+    }
+    expect(parseDateCell('1969-12-31 23:59:59.999', {timeZone:'UTC'})).toBe(-1);
+  });
+
   it('parses dates with an explicit source time zone', () => {
     const shanghai = { timeZone: 'Asia/Shanghai' };
     expect(parseDateCell('2024-01-01 08:00:00', shanghai)).toBe(1704067200000);
@@ -80,6 +90,21 @@ describe('buildColumnarTable', () => {
     expect(note.type).toBe('string');
     expect(note.values[0]).toBe('普通攻击');
     expect(note.valid[3]).toBe(0);
+  });
+
+  it('checks late text and late nonblank values and preserves exact codes when inferring', () => {
+    const body = Array.from({length:1100}, () => ['0045', '', '7']);
+    const rows = [['档', '分数', '数值'], ...body, ['36-55','5','9']];
+    const table = buildColumnarTable(rows);
+    expect(table.columns.map(c => c.type)).toEqual(['string','number','number']);
+    expect(table.vectors[0]!.values[0]).toBe('0045');
+    expect(table.vectors[0]!.values[1100]).toBe('36-55');
+    expect(table.vectors[0]!.badCount).toBe(0);
+    const forced = buildColumnarTable(rows, {types:{0:'number'}});
+    expect(forced.vectors[0]!.badCount).toBe(1);
+    expect(forced.vectors[0]!.valid[1100]).toBe(0);
+    const json = buildTableFromObjects([...body.map(row => ({code:row[0]})), {code:'A'}]);
+    expect(json.columns[0]!.type).toBe('string');
   });
 
   it('counts bad cells when a numeric type is forced', () => {

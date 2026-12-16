@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAttackExample } from '@/core/model/attackExample';
 import { createTempoExample } from '@/core/research/tempoExample';
-import { createVariableNode } from '@/core/model/factories';
+import { createCollectionNode, createEmptyProject, createVariableNode } from '@/core/model/factories';
 import { evaluateProject } from '@/core/eval/projectEval';
 import { parseProject } from '@/core/model/projectSchema';
 import type { Project, VariableNode } from '@/core/model/types';
@@ -17,6 +17,75 @@ function all(project: Project, input: unknown) {
 }
 
 describe('变更审查', () => {
+  it('同名内置函数和自由变量分开追踪，不依赖节点插入顺序', () => {
+    const p = createEmptyProject('计价');
+    const input = createVariableNode('Min', {x:0,y:0}, {value:10});
+    const output = createVariableNode('总价', {x:0,y:0}, {
+      variableKind:'formula', role:'output', formula:'min * 2 + min(0, 3)',
+    });
+    const literal = createVariableNode('下限', {x:0,y:0}, {
+      variableKind:'formula', formula:'let min = 5; min(7, min)',
+    });
+    p.nodes[output.id] = output;
+    p.nodes[literal.id] = literal;
+    p.nodes[input.id] = input;
+    const edge = {source:input.id, target:output.id};
+    const context = reviewContext(p);
+    expect(context.dependencies).toEqual([edge]);
+    expect(evaluateProject(p).values[literal.id]).toBe(5);
+    const preview = all(p, context.example);
+    expect(preview.problems).toEqual([]);
+    expect(preview.impacts.find(i => i.output)).toMatchObject({
+      oldValue:20, newValue:22, changed:true, direct:false,
+    });
+    expect(preview.impacts.map(i => i.id)).not.toContain(literal.id);
+    const store = useProjectStore.getState();
+    store.loadProject(p);
+    store.runCommand('采纳', draft => applyReview(draft, preview));
+    expect(evaluateProject(useProjectStore.getState().project).values[output.id]).toBe(22);
+    store.undo();
+    expect(evaluateProject(useProjectStore.getState().project).values[output.id]).toBe(20);
+  });
+
+  it('导出可复核的曲线和行公式，并标明作用域及间接影响，不导出原始行', () => {
+    const p = createEmptyProject('计价');
+    const input = createVariableNode('Max', {x:0,y:0}, {value:10});
+    const rate = createVariableNode('费率', {x:0,y:0}, {variableKind:'curve'});
+    rate.curve = {points:[{x:0,y:1},{x:1,y:2}], interpolation:'step', extrapolation:'clamp'};
+    const lookup = createVariableNode('系数表', {x:0,y:0}, {variableKind:'table'});
+    lookup.table = {keyColumn:'private-key', lookup:'exact', rows:[['private-row',3]], columns:[
+      {id:'private-key', name:'类别', type:'string'}, {id:'private-id', name:'系数', type:'number'},
+    ]};
+    const items = createCollectionNode('费用', {x:0,y:0}, 'private-dataset', [
+      {id:'private-index', name:'数量', label:'数量', role:'input', type:'number', sourceColumnId:'private-column'},
+      {id:'private-fee', name:'单价', label:'单价', role:'derived', type:'number', unit:'元', formula:'费率(数量) * max'},
+      {id:'private-total', name:'总价', label:'总价', role:'derived', type:'number', formula:'单价 * 数量'},
+    ]);
+    for (const node of [input, rate, lookup, items]) p.nodes[node.id] = node;
+    const context = reviewContext(p);
+    expect(context.nodes.find(n => n.id === rate.id)?.curve).toEqual(rate.curve);
+    expect(context.nodes.find(n => n.id === lookup.id)?.table).toMatchObject({lookup:'exact',keyColumn:'类别',rowCount:1});
+    const f = context.collections[0]!.fields[1]!;
+    expect(f).toMatchObject({name:'单价', formula:'费率(数量) * max', unit:'元', fieldDependencies:['数量']});
+    expect(new Set(f.globalDependencies)).toEqual(new Set([input.id, rate.id]));
+    expect(context.collections[0]!.fields[2]!.fieldDependencies).toEqual(['单价','数量']);
+    expect(JSON.stringify(context)).not.toContain('private-');
+    const preview = all(p, context.example);
+    expect(preview.unverified).toEqual(['费用 · 单价、总价']);
+  });
+
+  it('保留变量与函数同名时的新增和移除依赖', () => {
+    const p = createEmptyProject();
+    const x = createVariableNode('Max', {x:0,y:0}, {value:1});
+    const y = createVariableNode('价格', {x:0,y:0}, {variableKind:'formula', formula:'max(3, 4)'});
+    p.nodes[x.id] = x;
+    p.nodes[y.id] = y;
+    const next = structuredClone(p);
+    byName(next,'价格').formula = 'max(3, max)';
+    expect(all(p, next).added).toEqual(['Max → 价格']);
+    expect(all(next, p).removed).toEqual(['Max → 价格']);
+  });
+
   it('同组试算，取消无副作用，影响保留不变的下游项', () => {
     const p = createAttackExample();
     const demo = exampleProposal(p);

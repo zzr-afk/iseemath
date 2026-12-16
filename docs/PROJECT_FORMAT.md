@@ -258,8 +258,8 @@ CurveData：
 ```
 
 - `points` 最多 2000 个，坐标必须有限。
-- `interpolation`: `linear` / `step` / `monotone`。注意：当前求值器对 `monotone` 也按线性插值处理。
-- `extrapolation`: `clamp` / `extend` / `error`。求值时会先按 x 排序；建议生成时保持 x 严格递增。
+- `interpolation` 可选 `linear`、`step`、`monotone`。`step` 在每个断点处取该点的值，包括末点。当前求值器对 `monotone` 也按线性插值处理。
+- `extrapolation` 可选 `clamp`、`extend`、`error`。`extend` 按首段或末段延伸线性曲线，阶梯曲线保持端点值。求值前按 x 排序，建议生成时保持 x 严格递增。
 - 空曲线运行时报“曲线没有数据点”。
 
 TableData：
@@ -329,7 +329,7 @@ TableData：
   "hasHeader": true,
   "timeZone": "Asia/Shanghai",
   "dateFormat": "auto",
-  "parserVersion": "1",
+  "parserVersion": "2",
   "dataUnavailable": false,
   "rawBytesHash": "...",
   "parseParamsHash": "...",
@@ -357,6 +357,7 @@ TableData：
 | `sheet` | string | 否 | 预留（Excel） |
 | `timeZone` | string | 否 | IANA 时区，用于日期列 |
 | `dateFormat` | string | 否 | `auto` / `epoch-ms` / `epoch-s` |
+| `inferredColumns` | number[] | 否 | 自动识别类型的列，记录从 0 开始的 `sourceIndex`。未列出的列保留指定类型，旧项目缺少此字段时保留全部原类型 |
 | `parserVersion` | string | 是 | 解析器版本，进入 `datasetHash` |
 | `dataUnavailable` | boolean | 否 | 数据源不可用；为 true 时禁止运行相关分析 |
 | `rawBytesHash` | string | 是 | 原始字节哈希；manual 为固定值 |
@@ -507,7 +508,7 @@ a * b
 ### 6.6 依赖、曲线与表格调用
 
 - 依赖来源：公式中的**自由**标识符 + 函数调用名（`collectIdentifiers` + `collectCalls`）；局部绑定名会被排除。
-- 内置函数名从依赖中排除。其余名字按 `toLocaleLowerCase()` 建立索引并匹配变量，匹配失败会报“未知变量”。
+- 仅调用内置函数时排除函数名。`min(x, y)` 依赖 `x` 和 `y`，`min * 2` 中的 `min` 仍按变量解析。按 `toLocaleLowerCase()` 建立索引并匹配变量，匹配失败会报“未知变量”。
 - 分组/数据表/折叠包不是变量，无法解析为数值符号。
 - 调用用户对象：`曲线名(x)`（1 个数值参数）；`表名(key, "列名")`（2 个参数，第二参数必须是字符串）。常量/公式节点不可调用。
 - 静态依赖覆盖所有分支：即使某分支永远不会执行，其中引用的未知变量仍会导致绑定错误。
@@ -786,7 +787,7 @@ a * b
 
 ### 10.1 求值缓存
 
-当前 `EVAL_VERSION = "3"`。`computeEvalHash` 将节点按 `nodes` 的键排序，提取以下指纹，再计算 `hashString(stableStringify({ evalVersion, nodes }))`。完整项目导出不保存此缓存键。
+当前 `EVAL_VERSION = "4"`。`computeEvalHash` 将节点按 `nodes` 的键排序，提取以下指纹，再计算 `hashString(stableStringify({ evalVersion, nodes }))`。完整项目导出不保存此缓存键。
 
 | 节点 | 参与指纹的字段 |
 |---|---|

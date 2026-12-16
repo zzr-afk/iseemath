@@ -42,7 +42,7 @@ export function stableStringify(value: unknown): string {
   return `{${parts.join(',')}}`;
 }
 
-export const EVAL_VERSION = '3';
+export const EVAL_VERSION = '4';
 
 function variableFingerprint(node: VariableNode): unknown {
   return {

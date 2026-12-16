@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid';
 import type { DatasetMeta } from '@/core/model/types';
-import type { ColumnTypeOverride, ColumnarTable } from '@/core/logs/parse';
-import { importDataset, type ImportDatasetOptions } from '@/core/logs/importDataset';
+import type { ColumnarTable } from '@/core/logs/parse';
+import { importDataset, storedColumnTypes, type ImportDatasetOptions } from '@/core/logs/importDataset';
 import { stableStringify } from '@/core/eval/hash';
 import { replaceDatasetMeta } from '@/core/model/commands';
 import { revalidateCollectionFields } from '@/core/model/collection';
@@ -17,12 +17,6 @@ import { cacheTable, dropTableCache } from './tableCache';
 export type ReplaceOutcome =
   | { ok: true; table: ColumnarTable; meta: DatasetMeta }
   | { ok: false; error: string; cancelled?: boolean };
-
-function typeOverrides(meta: DatasetMeta): ColumnTypeOverride {
-  const types: ColumnTypeOverride = {};
-  for (const column of meta.columns) types[column.sourceIndex] = column.type;
-  return types;
-}
 
 /**
  * Replace a dataset's source file while keeping its identity (id, name,
@@ -92,7 +86,7 @@ export async function replaceDatasetSource(
     blobKey: newBlobKey,
     encoding: 'auto',
     hasHeader: meta.hasHeader ?? true,
-    types: typeOverrides(meta),
+    types: storedColumnTypes(meta),
     timeZone: meta.timeZone,
     dateFormat: meta.dateFormat,
     createdAt: meta.createdAt,
