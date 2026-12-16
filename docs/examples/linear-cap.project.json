@@ -1,0 +1,116 @@
+{
+  "format": "numlab",
+  "schemaVersion": 1,
+  "appVersion": "0.2.0",
+  "exportedAt": 1797411974825,
+  "project": {
+    "schemaVersion": 1,
+    "id": "proj_linear_cap",
+    "name": "带上限的线性模型",
+    "nodes": {
+      "var_x": {
+        "id": "var_x",
+        "name": "x",
+        "label": "x",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 30,
+          "y": 20
+        },
+        "createdAt": 1797411974805,
+        "updatedAt": 1797411974805,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "value": 8
+      },
+      "var_k": {
+        "id": "var_k",
+        "name": "k",
+        "label": "k",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 30,
+          "y": 180
+        },
+        "createdAt": 1797411974805,
+        "updatedAt": 1797411974805,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "value": 3
+      },
+      "var_cap": {
+        "id": "var_cap",
+        "name": "上限",
+        "label": "上限",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 30,
+          "y": 340
+        },
+        "createdAt": 1797411974805,
+        "updatedAt": 1797411974805,
+        "kind": "variable",
+        "variableKind": "constant",
+        "role": "input",
+        "value": 30
+      },
+      "var_z": {
+        "id": "var_z",
+        "name": "z",
+        "label": "线性值 z",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 370,
+          "y": 95
+        },
+        "createdAt": 1797411974805,
+        "updatedAt": 1797411974805,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "intermediate",
+        "formula": "k * x"
+      },
+      "var_y": {
+        "id": "var_y",
+        "name": "y",
+        "label": "输出 y",
+        "tags": [],
+        "parentId": null,
+        "position": {
+          "x": 710,
+          "y": 215
+        },
+        "createdAt": 1797411974805,
+        "updatedAt": 1797411974805,
+        "kind": "variable",
+        "variableKind": "formula",
+        "role": "output",
+        "formula": "min(z, 上限)"
+      }
+    },
+    "datasets": [],
+    "views": [],
+    "comparisons": [],
+    "tombstones": [],
+    "relations": [],
+    "bundles": [],
+    "createdAt": 1797411974804,
+    "updatedAt": 1797411974804,
+    "scanPreset": {
+      "input": "var_x",
+      "outputs": [
+        "var_z",
+        "var_y"
+      ],
+      "from": 0,
+      "to": 20,
+      "step": 1
+    }
+  }
+}

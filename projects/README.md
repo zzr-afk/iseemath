@@ -2,6 +2,16 @@
 
 通过「项目 → 从示例新建」打开独立副本，也可下载后导入。
 
+## 示例入口
+
+[基础公式](https://zzr-afk.github.io/iseemath/?demo=attack) · [模拟观测](https://zzr-afk.github.io/iseemath/?demo=tempo) · [推塔决策](https://zzr-afk.github.io/iseemath/?demo=siege) · [晨昏之战](https://zzr-afk.github.io/iseemath/?demo=date)
+
+可下载[带上限的线性模型](../docs/examples/linear-cap.project.json)、[伤害公式](../docs/examples/formula.project.json)或[数据表结构](../docs/examples/collection.project.json)。表结构示例需要另外绑定本地数据源。
+
+## 晨昏之战
+
+[![站位与行动点的建模画布](../docs/position.png)](https://zzr-afk.github.io/iseemath/?demo=position)
+
 | 模型 | 项目文件 | 扫描输入 |
 | --- | --- | --- |
 | [站位与行动点](https://zzr-afk.github.io/iseemath/?demo=position) | [JSON](date_站位与行动点.numlab.json) | 回位消耗，0–6 AP |

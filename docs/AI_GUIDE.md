@@ -31,14 +31,14 @@
   "version": 1,
   "projectId": "复制上下文中的项目ID",
   "baseHash": "复制上下文中的基线摘要",
-  "summary": "观察攻击力提高 2 点后回合伤害的变化",
+  "summary": "将 x 从 8 调到 12，比较线性值 z 和受上限约束的输出 y",
   "changes": [
     {
-      "nodeId": "var_attack",
+      "nodeId": "var_x",
       "field": "value",
-      "before": 15,
-      "after": 17,
-      "group": "调整基础攻击"
+      "before": 8,
+      "after": 12,
+      "group": "调整输入 x"
     }
   ]
 }
@@ -486,7 +486,7 @@ for 每个引用 (parentId / relation endpoints / bundle members / summary membe
 
 ## 9. 让 AI 产出可验证的完整示例
 
-仓库中的两个示例文件由测试校验：
+运行以下命令，可以校验项目示例、样本数据和变更提案。
 
 ```bash
 pnpm vitest run src/core/model/examples.test.ts src/core/review/review.test.ts
@@ -496,8 +496,9 @@ pnpm vitest run src/core/model/examples.test.ts src/core/review/review.test.ts
 
 - 局部提案的基线冲突、原值验证、采纳、撤销和保留数据源。
 - 信封与裸项目兼容。
-- schema + 结构不变量；
-- 变量求值（伤害 = 100 × 2 − 30 = 170）；
+- 项目格式与结构约束。
+- [带上限的线性模型](examples/linear-cap.project.json)的基准值、临界点和扫描结果。
+- [使用率样本](examples/usage.csv)的有效配对数与零分母排除数。
 - 数据表字段映射与行作用域公式分析。
 
 AI 可以复制示例作为模板，但必须保留/替换为当前项目的真实 id 与列 id。
